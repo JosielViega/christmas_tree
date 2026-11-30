@@ -100,7 +100,7 @@ final class GiftPaymentApiControllerTest extends TestCase
         );
         $request = new Request(
             queryParams: ['data.id' => 'ORD_TEST_UNKNOWN', 'type' => 'order'],
-            server: ['HTTP_X_SIGNATURE' => 'signed', 'HTTP_X_REQUEST_ID' => 'request-123'],
+            server: ['HTTP_X_SIGNATURE' => $this->validWebhookSignature(), 'HTTP_X_REQUEST_ID' => 'request-123'],
             rawBody: '{"type":"order","data":{"id":"ORD_TEST_UNKNOWN"},"live_mode":false}',
         );
 
@@ -115,6 +115,37 @@ final class GiftPaymentApiControllerTest extends TestCase
         self::assertSame(503, $failure->status());
         self::assertStringContainsString('provider_confirmation_failed', $failure->body());
         self::assertStringNotContainsString('Temporary provider failure', $failure->body());
+    }
+
+    public function testWebhookRejectsMissingHeadersAndAcceptsPhpNormalizedDataId(): void
+    {
+        $gateway = new FakePaymentGateway();
+        $resourceId = 'ORD_TEST_NORMALIZED';
+        $body = '{"type":"order","data":{"id":"' . $resourceId . '"},"live_mode":false}';
+
+        $missingSignature = new Request(
+            queryParams: ['data_id' => $resourceId, 'type' => 'order'],
+            server: ['HTTP_X_REQUEST_ID' => 'request-123'], rawBody: $body,
+        );
+        self::assertSame(401, $this->controller($missingSignature, $gateway)->webhook()->status());
+
+        $missingRequestId = new Request(
+            queryParams: ['data_id' => $resourceId, 'type' => 'order'],
+            server: ['HTTP_X_SIGNATURE' => $this->validWebhookSignature()], rawBody: $body,
+        );
+        self::assertSame(401, $this->controller($missingRequestId, $gateway)->webhook()->status());
+
+        parse_str('data.id=' . $resourceId . '&type=order', $phpQuery);
+        self::assertArrayHasKey('data_id', $phpQuery);
+        $gateway->charge = new PaymentCharge(
+            $resourceId, null, 'unknownlocalorder', 199, 'BRL', 'pending', false, null, null, null,
+        );
+        $normalized = new Request(
+            queryParams: $phpQuery,
+            server: ['HTTP_X_SIGNATURE' => $this->validWebhookSignature(), 'HTTP_X_REQUEST_ID' => 'request-123'],
+            rawBody: $body,
+        );
+        self::assertSame(200, $this->controller($normalized, $gateway)->webhook()->status());
     }
 
     public function testOwnerCannotCreatePaymentForOwnTreeAndNoOrderOrChargeIsCreated(): void
@@ -210,6 +241,11 @@ final class GiftPaymentApiControllerTest extends TestCase
                 'HTTP_IDEMPOTENCY_KEY' => str_repeat('p', 16),
             ],
         );
+    }
+
+    private function validWebhookSignature(): string
+    {
+        return 'ts=1742505638683,v1=' . str_repeat('a', 64);
     }
 
     private function upload(): array

@@ -199,6 +199,7 @@ $paymentApi = new GiftPaymentApiController(
         $app['config']['rate_limits']['gift_payment_creation']['window_seconds'],
     ),
     technicalSandbox: (bool) $app['config']['payments']['sandbox_apro'],
+    logger: $app['logger'],
 );
 $treeGiftApi = new TreeGiftApiController(
     $app['request'], $app['csrf'], $giftPublication, $treeIdentity, $treeOwnerSession,

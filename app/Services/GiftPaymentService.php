@@ -10,6 +10,7 @@ use App\Domain\PaymentChargeRequest;
 use App\Domain\PaymentGatewayException;
 use App\Domain\PaymentOrder;
 use App\Domain\PaymentOrderStatus;
+use App\Domain\PaymentNotificationResult;
 use App\Domain\PaymentValidationException;
 use App\Payments\PaymentGateway;
 use App\Repositories\PaymentOrderRepository;
@@ -100,17 +101,24 @@ final class GiftPaymentService
 
     public function processNotification(string $signature, string $requestId, string $resourceId, string $rawBody): bool
     {
-        if (!$this->available() || !$this->gateway->verifyNotification($signature, $requestId, $resourceId)) return false;
+        return $this->processNotificationResult($signature, $requestId, $resourceId, $rawBody) === PaymentNotificationResult::ACCEPTED;
+    }
+
+    public function processNotificationResult(string $signature, string $requestId, string $resourceId, string $rawBody): PaymentNotificationResult
+    {
+        if (!$this->available()) return PaymentNotificationResult::GATEWAY_UNAVAILABLE;
+        if (!$this->gateway->verifyNotification($signature, $requestId, $resourceId)) return PaymentNotificationResult::HMAC_MISMATCH;
         $notification = $this->gateway->interpretNotification($rawBody, $resourceId);
-        if ($notification === null || $notification->liveMode !== $this->expectedLiveMode) return false;
+        if ($notification === null) return PaymentNotificationResult::INVALID_PAYLOAD;
+        if ($notification->liveMode !== $this->expectedLiveMode) return PaymentNotificationResult::LIVE_MODE_MISMATCH;
         $charge = $this->gateway->fetchCharge($notification->resourceId);
         $order = $this->orders->findByProviderOrderId($this->gateway->provider(), $charge->providerOrderId)
             ?? $this->orders->findByPublicId($charge->externalReference);
-        if ($order === null) return true;
+        if ($order === null) return PaymentNotificationResult::ACCEPTED;
         $this->validateCharge($order, $charge);
         $updated = $this->orders->applyCharge($order->id, $charge, $this->format(($this->clock)()), $notification);
         $this->publishAfterConfirmation($updated);
-        return true;
+        return PaymentNotificationResult::ACCEPTED;
     }
 
     public function reconcilePending(int $limit = 20): int

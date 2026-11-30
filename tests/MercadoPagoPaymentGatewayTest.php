@@ -106,14 +106,22 @@ final class MercadoPagoPaymentGatewayTest extends TestCase
     {
         $gateway = new MercadoPagoPaymentGateway(new class implements PaymentHttpClient {
             public function request(string $method, string $url, array $headers, ?string $body = null): PaymentHttpResponse { return new PaymentHttpResponse(200, '{}'); }
-        }, 'token', 'webhook-secret', true, true);
-        $manifest = 'id:ORD_TEST_123;request-id:req-123;ts:1742505638683;';
-        $signature = 'ts=1742505638683,v1=' . hash_hmac('sha256', $manifest, 'webhook-secret');
-        self::assertTrue($gateway->verifyNotification($signature, 'req-123', 'ORD_TEST_123'));
-        self::assertFalse($gateway->verifyNotification($signature . '0', 'req-123', 'ORD_TEST_123'));
-        self::assertFalse($gateway->verifyNotification('', 'req-123', 'ORD_TEST_123'));
-        self::assertFalse($gateway->verifyNotification($signature, '', 'ORD_TEST_123'));
+        }, 'token', 'fixture-key', true, true);
+        $resourceId = 'ORD01JQ4S4KY8HWQ6NA5PXB65B3D3';
+        $manifest = 'id:ord01jq4s4ky8hwq6na5pxb65b3d3;request-id:req-123;ts:1742505638683;';
+        $signature = 'ts=1742505638683,v1=' . hash_hmac('sha256', $manifest, 'fixture-key');
+        self::assertTrue($gateway->verifyNotification($signature, 'req-123', $resourceId));
+        self::assertTrue($gateway->verifyNotification('future=value,TS=1742505638683,V1=' . substr($signature, -64), 'req-123', $resourceId));
+        self::assertFalse($gateway->verifyNotification($signature . '0', 'req-123', $resourceId));
+        self::assertFalse($gateway->verifyNotification('', 'req-123', $resourceId));
+        self::assertFalse($gateway->verifyNotification($signature, '', $resourceId));
         self::assertFalse($gateway->verifyNotification($signature, 'req-123', 'ORD_TEST_OTHER'));
+        self::assertFalse($gateway->verifyNotification($signature . ',v1=' . substr($signature, -64), 'req-123', $resourceId));
+        $uppercaseManifest = 'id:' . $resourceId . ';request-id:req-123;ts:1742505638683;';
+        $uppercaseSignature = 'ts=1742505638683,v1=' . hash_hmac('sha256', $uppercaseManifest, 'fixture-key');
+        self::assertFalse($gateway->verifyNotification($uppercaseSignature, 'req-123', $resourceId));
+        $wrongSecret = 'ts=1742505638683,v1=' . hash_hmac('sha256', $manifest, 'different-secret');
+        self::assertFalse($gateway->verifyNotification($wrongSecret, 'req-123', $resourceId));
         $notification = $gateway->interpretNotification(json_encode([
             'type' => 'order', 'action' => 'order.updated', 'date_created' => '2026-11-23T12:00:00Z',
             'live_mode' => false, 'data' => ['id' => 'ORD_TEST_123', 'version' => '1'],

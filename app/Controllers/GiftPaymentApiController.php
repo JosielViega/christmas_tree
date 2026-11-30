@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Csrf;
+use App\Core\Logger;
 use App\Core\Request;
 use App\Core\Response;
 use App\Domain\IdempotencyConflict;
 use App\Domain\PaymentGatewayException;
+use App\Domain\PaymentNotificationResult;
 use App\Domain\PaymentValidationException;
+use App\Payments\MercadoPagoWebhookSignature;
 use App\Services\GiftDraftAccessSession;
 use App\Services\GiftPaymentService;
 use App\Services\GiftProductCatalog;
@@ -30,6 +33,7 @@ final class GiftPaymentApiController
         private readonly RateLimiter $creationLimiter,
         private readonly int $maxWebhookBytes = 65536,
         private readonly bool $technicalSandbox = false,
+        private readonly ?Logger $logger = null,
     ) {
     }
 
@@ -96,14 +100,33 @@ final class GiftPaymentApiController
         $signature = (string) $this->request->header('X-Signature', '');
         $requestId = (string) $this->request->header('X-Request-Id', '');
         if ($type !== 'order' || preg_match('/^[A-Za-z0-9_-]{8,80}$/D', $resourceId) !== 1) {
+            $this->logWebhookRejection($type !== 'order' ? 'invalid_type' : 'missing_resource_id', $resourceId);
             return $this->error('invalid_notification', 'Notificação inválida.', 400);
         }
+        if ($signature === '') {
+            $this->logWebhookRejection('missing_signature_header', $resourceId);
+            return $this->error('invalid_notification', 'Notificação inválida.', 401);
+        }
+        if ($requestId === '') {
+            $this->logWebhookRejection('missing_request_id', $resourceId);
+            return $this->error('invalid_notification', 'Notificação inválida.', 401);
+        }
+        if (MercadoPagoWebhookSignature::parse($signature) === null) {
+            $this->logWebhookRejection('invalid_signature_format', $resourceId);
+            return $this->error('invalid_notification', 'Notificação inválida.', 401);
+        }
         try {
-            $accepted = $this->payments->processNotification($signature, $requestId, $resourceId, $this->request->rawBody());
-        } catch (PaymentGatewayException) {
+            $result = $this->payments->processNotificationResult($signature, $requestId, $resourceId, $this->request->rawBody());
+        } catch (PaymentGatewayException $exception) {
+            $this->logWebhookRejection('official_order_confirmation_failure', $resourceId, $exception->retryable);
             return $this->error('provider_confirmation_failed', 'Não foi possível confirmar a notificação.', 503);
         }
-        return $accepted ? Response::json(['data' => ['accepted' => true]]) : $this->error('invalid_signature', 'Notificação inválida.', 401);
+        if ($result === PaymentNotificationResult::ACCEPTED) return Response::json(['data' => ['accepted' => true]]);
+        $this->logWebhookRejection($result->value, $resourceId);
+        if ($result === PaymentNotificationResult::GATEWAY_UNAVAILABLE) {
+            return $this->error('provider_confirmation_failed', 'Não foi possível confirmar a notificação.', 503);
+        }
+        return $this->error('invalid_notification', 'Notificação inválida.', 401);
     }
 
     private function orderData(\App\Domain\PaymentOrder $order, string $giftPublicId, string $accessToken): array
@@ -144,5 +167,19 @@ final class GiftPaymentApiController
     {
         return Response::json($data, $status)->withHeader('Cache-Control', 'private, no-store, max-age=0')
             ->withHeader('Pragma', 'no-cache')->withHeader('X-Content-Type-Options', 'nosniff');
+    }
+
+    private function logWebhookRejection(string $reason, string $resourceId, ?bool $retryable = null): void
+    {
+        if ($this->logger === null) return;
+        $context = ['reason' => $reason, 'resource' => $this->maskedResourceId($resourceId)];
+        if ($retryable !== null) $context['retryable'] = $retryable;
+        $this->logger->info('Mercado Pago webhook rejected.', $context);
+    }
+
+    private function maskedResourceId(string $resourceId): string
+    {
+        if (strlen($resourceId) < 12) return $resourceId === '' ? 'missing' : 'invalid';
+        return substr($resourceId, 0, 6) . '…' . substr($resourceId, -4);
     }
 }

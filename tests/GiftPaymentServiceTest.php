@@ -6,6 +6,7 @@ namespace Tests;
 
 use App\Domain\PaymentCharge;
 use App\Domain\PaymentGatewayException;
+use App\Domain\PaymentNotificationResult;
 use App\Domain\PaymentValidationException;
 use App\Services\ChristmasTreeGiftService;
 use App\Services\ChristmasTreeIdentityService;
@@ -132,6 +133,41 @@ final class GiftPaymentServiceTest extends TestCase
         );
         self::assertTrue($service->processNotification('signature', 'refunded', $providerOrderId, '{"event":"refunded"}'));
         self::assertSame('refunded', $service->findAuthorized($this->giftId, $this->token)?->status);
+    }
+
+    public function testWebhookReportsSanitizedInternalRejectionCategoriesForProduction(): void
+    {
+        $service = new GiftPaymentService(
+            $this->gifts, $this->orders, new GiftProductCatalog(['special' => 199], 'v1'),
+            $this->gateway, 60, true, fn (): DateTimeImmutable => $this->now,
+        );
+        $resourceId = 'ORD_PROD_123';
+        $this->gateway->charge = new PaymentCharge(
+            $resourceId, null, 'unknownlocalorder', 199, 'BRL', 'paid', true, null, null, null,
+        );
+        $this->gateway->notificationLiveMode = true;
+        self::assertSame(
+            PaymentNotificationResult::ACCEPTED,
+            $service->processNotificationResult('signature', 'request', $resourceId, '{"event":"paid"}'),
+        );
+
+        $this->gateway->notificationLiveMode = false;
+        self::assertSame(
+            PaymentNotificationResult::LIVE_MODE_MISMATCH,
+            $service->processNotificationResult('signature', 'request', $resourceId, '{"event":"sandbox"}'),
+        );
+
+        $this->gateway->signatureValid = false;
+        self::assertSame(
+            PaymentNotificationResult::HMAC_MISMATCH,
+            $service->processNotificationResult('signature', 'request', $resourceId, '{"event":"invalid"}'),
+        );
+
+        $this->gateway->available = false;
+        self::assertSame(
+            PaymentNotificationResult::GATEWAY_UNAVAILABLE,
+            $service->processNotificationResult('signature', 'request', $resourceId, '{"event":"unavailable"}'),
+        );
     }
 
     public function testWebhookRejectsAmountAndChargeEnvironmentMismatches(): void

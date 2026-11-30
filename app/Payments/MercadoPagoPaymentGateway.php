@@ -61,16 +61,14 @@ final class MercadoPagoPaymentGateway implements PaymentGateway
     public function verifyNotification(string $signature, string $requestId, string $resourceId): bool
     {
         if ($this->webhookSecret === '' || $requestId === '' || $resourceId === '') return false;
-        $parts = [];
-        foreach (explode(',', $signature) as $part) {
-            [$key, $value] = array_pad(explode('=', trim($part), 2), 2, '');
-            if ($key !== '' && $value !== '') $parts[$key] = $value;
-        }
-        $timestamp = $parts['ts'] ?? '';
-        $received = $parts['v1'] ?? '';
-        if (preg_match('/^\d{10,16}$/D', $timestamp) !== 1 || preg_match('/^[a-f0-9]{64}$/D', $received) !== 1) return false;
-        $manifest = "id:{$resourceId};request-id:{$requestId};ts:{$timestamp};";
-        return hash_equals(hash_hmac('sha256', $manifest, $this->webhookSecret), $received);
+        $parsed = MercadoPagoWebhookSignature::parse($signature);
+        if ($parsed === null) return false;
+
+        // Mercado Pago signs alphanumeric Orders IDs in lowercase, while the
+        // notification and official lookup keep the original uppercase value.
+        $manifestResourceId = ctype_alnum($resourceId) ? strtolower($resourceId) : $resourceId;
+        $manifest = "id:{$manifestResourceId};request-id:{$requestId};ts:{$parsed->timestamp};";
+        return hash_equals(hash_hmac('sha256', $manifest, $this->webhookSecret), $parsed->digest);
     }
 
     public function interpretNotification(string $rawBody, string $resourceId): ?PaymentNotification
