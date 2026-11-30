@@ -171,18 +171,24 @@ const App: React.FC = () => {
   }, []);
 
   const captureStoryFrame = useCallback(async () => {
+    if (!isOwner) throw new Error('A captura da árvore está disponível somente para o proprietário.');
     if (!storyCaptureRef.current) throw new Error('A cena 3D ainda não está pronta para captura.');
     return storyCaptureRef.current();
-  }, []);
+  }, [isOwner]);
 
   const registerStoryVideoCapture = useCallback((capture: StoryVideoSceneCapture | null) => {
     storyVideoCaptureRef.current = capture;
   }, []);
 
   const startStoryVideoCapture: StoryVideoSceneCapture = useCallback(async (options) => {
+    if (!isOwner) throw new Error('A gravação da árvore está disponível somente para o proprietário.');
     if (!storyVideoCaptureRef.current) throw new Error('A cena 3D ainda não está pronta para gravação.');
     return storyVideoCaptureRef.current(options);
-  }, []);
+  }, [isOwner]);
+
+  useEffect(() => {
+    if (!isOwner && shareModalOpen) setShareModalOpen(false);
+  }, [isOwner, shareModalOpen]);
 
   const showToast = useCallback((message: string, type: 'error' | 'success' = 'error') => {
     setToast({ message, type });
@@ -392,6 +398,12 @@ const App: React.FC = () => {
     isRecording,
     keyboardNavigationEnabled: !selectedOrnament && !selectedGift,
   });
+
+  const openOwnerShareModal = useCallback(() => {
+    if (!isOwner) return;
+    scrollToTop();
+    setShareModalOpen(true);
+  }, [isOwner, scrollToTop]);
 
   const orderedOrnaments = useMemo(() => orderExistingOrnaments(ornaments), [ornaments]);
   const ornamentNavigation = useMemo(
@@ -685,10 +697,14 @@ const App: React.FC = () => {
       {startupPhase === 'ready' && tree && !receipt && !isRecording && !giftPreviewOpen && !selectedOrnament && !selectedGift && !selectedMemory && (
         <div aria-label="Ações da árvore" className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-[70] grid w-[min(94vw,30rem)] -translate-x-1/2 grid-cols-2 items-stretch gap-2 px-1 py-1 pointer-events-auto sm:flex sm:w-auto sm:max-w-[calc(100vw-2rem)] sm:items-center sm:justify-center">
           {isOwner ? <>
-            <button type="button" onClick={() => { scrollToTop(); setShareModalOpen(true); }} className="col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1cbd62] px-4 py-3 text-sm font-semibold text-white shadow-xl hover:bg-[#24cf70] sm:col-auto sm:shrink-0"><Share2 size={17} /> Compartilhar minha árvore</button>
+            <button type="button" onClick={openOwnerShareModal} className="col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1cbd62] px-4 py-3 text-sm font-semibold text-white shadow-xl hover:bg-[#24cf70] sm:col-auto sm:shrink-0"><Share2 size={17} /> Compartilhar minha árvore</button>
             <button type="button" onClick={() => setMemoriesPanelOpen(true)} className="col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#fff1a1]/25 bg-[#07120d]/90 px-3 py-3 text-sm font-semibold text-[#fff1a1] shadow-xl backdrop-blur-xl sm:col-auto sm:shrink-0 sm:px-4"><Camera size={17} /> Minhas memórias</button>
           </> : <>
-            <button type="button" onClick={() => { scrollToTop(); setShareModalOpen(true); }} className="col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1cbd62] px-4 py-3 text-sm font-semibold text-white shadow-xl hover:bg-[#24cf70] sm:col-auto sm:shrink-0"><Share2 size={17} /> Compartilhar árvore</button>
+            {!visitorHasDecorated && (
+              <button type="button" onClick={() => setOrnamentModalOpen(true)} disabled={ornamentsLoading || ornaments.length >= ornamentCapacity} className="col-span-2 min-h-12 rounded-full border border-[#1cbd62]/35 bg-[#0b2a1a]/90 px-4 py-3 text-sm font-semibold text-white shadow-xl transition hover:bg-[#123a25] disabled:opacity-60 sm:col-auto sm:shrink-0 sm:border-0 sm:bg-[#1cbd62] sm:hover:bg-[#24cf70]">
+                {ornamentsLoading ? 'Carregando…' : ornaments.length >= ornamentCapacity ? '🎄 Árvore completa' : '🎄 Adicionar enfeite'}
+              </button>
+            )}
             {giftPreviewEnabled ? (
               <button type="button" onClick={() => setGiftPreviewOpen(true)} className="flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-[#fff1a1]/25 bg-black/65 px-3 py-3 text-center text-xs font-semibold text-[#fff1a1] shadow-xl backdrop-blur-xl hover:bg-white/10 sm:shrink-0 sm:px-4 sm:text-sm"><Gift size={17} /> Presente especial</button>
             ) : (
@@ -698,11 +714,7 @@ const App: React.FC = () => {
             : <button type="button" onClick={() => setCreateOwnTreeOpen(true)} className="flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-[#fff1a1]/25 bg-[#07120d]/90 px-3 py-3 text-center text-xs font-semibold text-[#fff1a1] shadow-xl backdrop-blur-xl sm:shrink-0 sm:px-4 sm:text-sm"><TreePine size={17} /> Criar minha árvore</button>}
             {visitorHasDecorated ? (
               <div role="status" className="col-span-2 flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-emerald-300/15 bg-emerald-950/55 px-3 py-2 text-center text-[11px] font-medium text-emerald-100/80 backdrop-blur-lg sm:min-h-11 sm:shrink-0 sm:text-xs"><CheckCircle2 size={15} /> Você já decorou esta árvore</div>
-            ) : (
-              <button type="button" onClick={() => setOrnamentModalOpen(true)} disabled={ornamentsLoading || ornaments.length >= ornamentCapacity} className="col-span-2 min-h-12 rounded-full border border-[#1cbd62]/35 bg-[#0b2a1a]/90 px-4 py-3 text-sm font-semibold text-white shadow-xl transition hover:bg-[#123a25] disabled:opacity-60 sm:col-auto sm:shrink-0 sm:border-0 sm:bg-[#1cbd62] sm:hover:bg-[#24cf70]">
-                {ornamentsLoading ? 'Carregando…' : ornaments.length >= ornamentCapacity ? '🎄 Árvore completa' : '🎄 Decorar esta árvore'}
-              </button>
-            )}
+            ) : null}
           </>}
           {isOwner && (
             <p className="col-span-2 px-2 text-center text-[11px] leading-snug text-[#fff1a1]/70 sm:max-w-xs sm:px-1">Esta é sua árvore. Compartilhe com seus amigos para receber presentes especiais. 🎄</p>
@@ -740,9 +752,8 @@ const App: React.FC = () => {
         />
       )}
 
-      {shareModalOpen && tree && (
+      {shareModalOpen && tree && isOwner && (
         <ShareTreeModal
-          isOwner={isOwner}
           ownerName={tree.owner_name}
           ornamentCount={ornaments.length}
           publicUrl={publicTreeUrl}

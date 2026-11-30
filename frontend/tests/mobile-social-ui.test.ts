@@ -23,16 +23,15 @@ test('owner actions fill both mobile columns and keep guidance visually discreet
   assert.doesNotMatch(app, /<p className="col-span-2 rounded-2xl border/);
 });
 
-test('visitor gets a full-width share row and balanced premium and own-tree actions without memories', () => {
-  assert.match(app, /Compartilhar árvore/);
+test('visitor gets balanced premium and own-tree actions without memories or sharing', () => {
+  assert.doesNotMatch(app, /> Compartilhar árvore<\/button>/);
   assert.match(app, /Presente especial/);
   assert.doesNotMatch(app, /<Camera size=\{17\} \/> Memórias<\/button>/);
-  assert.match(app, /shareModalOpen && tree && \(/);
-  assert.match(app, /isOwner=\{isOwner\}/);
+  assert.match(app, /shareModalOpen && tree && isOwner && \(/);
 });
 
 test('visitor keeps free decoration and own-tree actions with participation shown as status', () => {
-  assert.match(app, /Decorar esta árvore/);
+  assert.match(app, /Adicionar enfeite/);
   assert.match(app, /Minha árvore/);
   assert.match(app, /Criar minha árvore/);
   assert.match(app, /role="status"/);
