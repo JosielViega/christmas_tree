@@ -14,10 +14,25 @@ test('social overlay is mobile-first and omits demonstration controls', () => {
   }
 });
 
-test('owner shares while a visitor gets decoration, premium and own-tree actions', () => {
+test('owner actions fill both mobile columns and keep guidance visually discreet', () => {
+  assert.match(app, /Compartilhar minha árvore/);
+  assert.match(app, /Minhas memórias/);
+  assert.match(app, /Compartilhar minha árvore<\/button>/);
+  assert.match(app, /className="col-span-2 flex min-h-12[^\n]+Minhas memórias/);
+  assert.match(app, /Esta é sua árvore\. Compartilhe com seus amigos/);
+  assert.doesNotMatch(app, /<p className="col-span-2 rounded-2xl border/);
+});
+
+test('visitor gets a full-width share row and balanced memory and premium actions', () => {
   assert.match(app, /Compartilhar árvore/);
-  assert.match(app, /Decorar esta árvore/);
+  assert.match(app, /sm:hidden"><Camera size=\{17\} \/> Memórias/);
   assert.match(app, /Presente especial/);
+  assert.match(app, /shareModalOpen && tree && \(/);
+  assert.match(app, /isOwner=\{isOwner\}/);
+});
+
+test('visitor keeps free decoration and own-tree actions after the responsive reorganization', () => {
+  assert.match(app, /Decorar esta árvore/);
   assert.match(app, /Minha árvore/);
   assert.match(app, /Criar minha árvore/);
 });
@@ -29,7 +44,7 @@ test('free decoration follows the backend visitor participation state', () => {
   assert.match(app, /Agora é só esperar o Natal/);
 });
 
-test('mobile controls use safe areas, a two-row grid and compact expandable indicators', () => {
+test('mobile controls use safe areas, a responsive grid and compact expandable indicators', () => {
   assert.match(app, /grid-cols-2/);
   assert.match(app, /col-span-2/);
   assert.doesNotMatch(app, /overflow-x-auto/);

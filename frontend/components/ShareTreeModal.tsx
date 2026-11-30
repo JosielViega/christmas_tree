@@ -26,6 +26,7 @@ import {
 import type { StoryVideoSceneCapture } from '../utils/videoRecording';
 
 interface ShareTreeModalProps {
+  isOwner: boolean;
   ownerName: string;
   ornamentCount: number;
   publicUrl: string;
@@ -36,7 +37,7 @@ interface ShareTreeModalProps {
 
 type VideoStatus = 'idle' | 'preparing' | 'recording' | 'ready' | 'unsupported';
 
-const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCount, publicUrl, captureFrame, startVideoCapture, onClose }) => {
+const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ isOwner, ownerName, ornamentCount, publicUrl, captureFrame, startVideoCapture, onClose }) => {
   const [card, setCard] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -244,7 +245,7 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
         <button type="button" onClick={handleClose} className="absolute right-4 top-4 rounded-full p-2 text-white/50 hover:bg-white/10 hover:text-white" aria-label="Fechar compartilhamento"><X size={20} /></button>
         <div className="pr-10">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#fff1a1]/65">Convide seus amigos</p>
-          <h2 className="mt-2 text-2xl font-semibold">Compartilhar minha árvore 🎄</h2>
+          <h2 className="mt-2 text-2xl font-semibold">{isOwner ? 'Compartilhar minha árvore' : 'Compartilhar esta árvore'} 🎄</h2>
           <p className="mt-2 text-sm leading-relaxed text-white/55">{SOCIAL_SHARE_TEXT}</p>
         </div>
 
