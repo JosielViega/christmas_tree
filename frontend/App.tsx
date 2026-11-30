@@ -688,19 +688,21 @@ const App: React.FC = () => {
             <button type="button" onClick={() => { scrollToTop(); setShareModalOpen(true); }} className="col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1cbd62] px-4 py-3 text-sm font-semibold text-white shadow-xl hover:bg-[#24cf70] sm:col-auto sm:shrink-0"><Share2 size={17} /> Compartilhar minha árvore</button>
             <button type="button" onClick={() => setMemoriesPanelOpen(true)} className="col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#fff1a1]/25 bg-[#07120d]/90 px-3 py-3 text-sm font-semibold text-[#fff1a1] shadow-xl backdrop-blur-xl sm:col-auto sm:shrink-0 sm:px-4"><Camera size={17} /> Minhas memórias</button>
           </> : <>
-            <button type="button" onClick={() => { scrollToTop(); setShareModalOpen(true); }} className="col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1cbd62] px-4 py-3 text-sm font-semibold text-white shadow-xl hover:bg-[#24cf70] sm:hidden"><Share2 size={17} /> Compartilhar árvore</button>
-            <button type="button" onClick={() => { if (photos[0]) handlePhotoClick(photos[0]); else showToast('Esta árvore ainda não tem memórias para explorar.'); }} disabled={photos.length === 0} className="flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-[#fff1a1]/25 bg-[#07120d]/90 px-3 py-3 text-center text-xs font-semibold text-[#fff1a1] shadow-xl backdrop-blur-xl hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-55 sm:hidden"><Camera size={17} /> Memórias</button>
+            <button type="button" onClick={() => { scrollToTop(); setShareModalOpen(true); }} className="col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1cbd62] px-4 py-3 text-sm font-semibold text-white shadow-xl hover:bg-[#24cf70] sm:col-auto sm:shrink-0"><Share2 size={17} /> Compartilhar árvore</button>
             {giftPreviewEnabled ? (
               <button type="button" onClick={() => setGiftPreviewOpen(true)} className="flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-[#fff1a1]/25 bg-black/65 px-3 py-3 text-center text-xs font-semibold text-[#fff1a1] shadow-xl backdrop-blur-xl hover:bg-white/10 sm:shrink-0 sm:px-4 sm:text-sm"><Gift size={17} /> Presente especial</button>
             ) : (
               <button type="button" disabled aria-disabled="true" className="flex min-h-12 cursor-not-allowed items-center justify-center gap-1.5 rounded-full border border-white/10 bg-black/55 px-3 py-3 text-center text-xs font-semibold text-white/55 shadow-xl backdrop-blur-xl sm:shrink-0 sm:px-4 sm:text-sm"><Gift size={17} /> Presentes · Em breve</button>
             )}
-            <button type="button" onClick={() => visitorHasDecorated ? showToast(alreadyDecoratedMessage, 'success') : setOrnamentModalOpen(true)} disabled={ornamentsLoading || (!visitorHasDecorated && ornaments.length >= ornamentCapacity)} className="flex min-h-12 items-center justify-center rounded-full border border-[#1cbd62]/35 bg-[#0b2a1a]/90 px-3 py-3 text-center text-xs font-semibold text-white shadow-xl transition hover:bg-[#123a25] disabled:opacity-60 sm:col-auto sm:shrink-0 sm:border-0 sm:bg-[#1cbd62] sm:px-4 sm:text-sm sm:hover:bg-[#24cf70]">
-              <span className="sm:hidden">{ornamentsLoading ? 'Carregando…' : visitorHasDecorated ? '✅ Já decorei' : ornaments.length >= ornamentCapacity ? '🎄 Árvore completa' : '🎄 Decorar árvore'}</span>
-              <span className="hidden sm:inline">{ornamentsLoading ? 'Carregando…' : visitorHasDecorated ? '✅ Você já decorou esta árvore!' : ornaments.length >= ornamentCapacity ? '🎄 Árvore completa' : '🎄 Decorar esta árvore'}</span>
-            </button>
             {ownTreePath ? <a href={ownTreePath} className="flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-[#fff1a1]/25 bg-[#07120d]/90 px-3 py-3 text-center text-xs font-semibold text-[#fff1a1] shadow-xl backdrop-blur-xl sm:shrink-0 sm:px-4 sm:text-sm"><TreePine size={17} /> Minha árvore</a>
             : <button type="button" onClick={() => setCreateOwnTreeOpen(true)} className="flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-[#fff1a1]/25 bg-[#07120d]/90 px-3 py-3 text-center text-xs font-semibold text-[#fff1a1] shadow-xl backdrop-blur-xl sm:shrink-0 sm:px-4 sm:text-sm"><TreePine size={17} /> Criar minha árvore</button>}
+            {visitorHasDecorated ? (
+              <div role="status" className="col-span-2 flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-emerald-300/15 bg-emerald-950/55 px-3 py-2 text-center text-[11px] font-medium text-emerald-100/80 backdrop-blur-lg sm:min-h-11 sm:shrink-0 sm:text-xs"><CheckCircle2 size={15} /> Você já decorou esta árvore</div>
+            ) : (
+              <button type="button" onClick={() => setOrnamentModalOpen(true)} disabled={ornamentsLoading || ornaments.length >= ornamentCapacity} className="col-span-2 min-h-12 rounded-full border border-[#1cbd62]/35 bg-[#0b2a1a]/90 px-4 py-3 text-sm font-semibold text-white shadow-xl transition hover:bg-[#123a25] disabled:opacity-60 sm:col-auto sm:shrink-0 sm:border-0 sm:bg-[#1cbd62] sm:hover:bg-[#24cf70]">
+                {ornamentsLoading ? 'Carregando…' : ornaments.length >= ornamentCapacity ? '🎄 Árvore completa' : '🎄 Decorar esta árvore'}
+              </button>
+            )}
           </>}
           {isOwner && (
             <p className="col-span-2 px-2 text-center text-[11px] leading-snug text-[#fff1a1]/70 sm:max-w-xs sm:px-1">Esta é sua árvore. Compartilhe com seus amigos para receber presentes especiais. 🎄</p>
@@ -771,7 +773,7 @@ const App: React.FC = () => {
       )}
 
       {selectedMemory && (
-        <div className="fixed left-1/2 top-[max(6rem,calc(env(safe-area-inset-top)+5rem))] z-[75] w-[min(92vw,22rem)] -translate-x-1/2 rounded-2xl border border-[#fff1a1]/20 bg-black/80 p-5 text-center text-white shadow-2xl backdrop-blur-xl" onPointerDown={(event) => event.stopPropagation()}>
+        <div className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-[75] max-h-[48dvh] w-[min(92vw,22rem)] -translate-x-1/2 overflow-y-auto rounded-2xl border border-[#fff1a1]/20 bg-black/80 p-5 text-center text-white shadow-2xl backdrop-blur-xl sm:bottom-auto sm:left-auto sm:right-4 sm:top-[max(6rem,calc(env(safe-area-inset-top)+5rem))] sm:max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] sm:translate-x-0" onPointerDown={(event) => event.stopPropagation()}>
           <button type="button" onClick={closeFocusedItem} className="absolute right-2 top-2 min-h-11 min-w-11 rounded-full p-2 text-white/60 hover:bg-white/10" aria-label="Voltar à árvore"><X className="mx-auto" size={17} /></button>
           <Camera className="mx-auto text-[#fff1a1]" size={25} />
           <p className="mt-3 font-semibold">Memória de 2026</p>
@@ -781,7 +783,7 @@ const App: React.FC = () => {
       )}
 
       {selectedOrnament && !ornamentModalOpen && (
-        <div className="fixed left-1/2 top-[max(6rem,calc(env(safe-area-inset-top)+5rem))] z-[75] flex max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] w-[min(92vw,22rem)] -translate-x-1/2 flex-col overflow-hidden animate-in fade-in zoom-in-95 rounded-2xl border border-white/15 bg-black/75 p-4 text-center text-white shadow-2xl backdrop-blur-xl pointer-events-auto motion-reduce:animate-none" onPointerDown={(event) => event.stopPropagation()}>
+        <div className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-[75] flex max-h-[48dvh] w-[min(92vw,22rem)] -translate-x-1/2 flex-col overflow-hidden animate-in fade-in zoom-in-95 rounded-2xl border border-white/15 bg-black/75 p-4 text-center text-white shadow-2xl backdrop-blur-xl pointer-events-auto motion-reduce:animate-none sm:bottom-auto sm:left-auto sm:right-4 sm:top-[max(6rem,calc(env(safe-area-inset-top)+5rem))] sm:max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] sm:translate-x-0" onPointerDown={(event) => event.stopPropagation()}>
           <button type="button" onClick={closeFocusedItem} className="absolute right-2 top-2 z-10 min-h-11 min-w-11 rounded-full p-2 text-white/50 hover:bg-white/10" aria-label="Voltar à árvore"><X className="mx-auto" size={17} /></button>
           <div className="min-h-0 overflow-y-auto px-1">
           {ownerMessages[selectedOrnament.public_id] ? <MailOpen className="mx-auto text-[#fff1a1]" size={25} /> : <Gift className="mx-auto text-[#fff1a1]" size={24} />}
@@ -820,7 +822,7 @@ const App: React.FC = () => {
       )}
 
       {selectedGift && (
-        <div className="fixed left-1/2 top-[max(6rem,calc(env(safe-area-inset-top)+5rem))] z-[75] max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] w-[min(92vw,22rem)] -translate-x-1/2 overflow-y-auto rounded-2xl border border-[#fff1a1]/20 bg-black/80 p-5 text-center text-white shadow-2xl backdrop-blur-xl motion-reduce:transition-none" onPointerDown={(event) => event.stopPropagation()}>
+        <div className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-[75] max-h-[48dvh] w-[min(92vw,22rem)] -translate-x-1/2 overflow-y-auto rounded-2xl border border-[#fff1a1]/20 bg-black/80 p-5 text-center text-white shadow-2xl backdrop-blur-xl motion-reduce:transition-none sm:bottom-auto sm:left-auto sm:right-4 sm:top-[max(6rem,calc(env(safe-area-inset-top)+5rem))] sm:max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))] sm:translate-x-0" onPointerDown={(event) => event.stopPropagation()}>
           <button type="button" onClick={closeFocusedItem} className="absolute right-2 top-2 rounded-full p-2 text-white/50 hover:bg-white/10" aria-label="Voltar à árvore"><X size={17} /></button>
           <Gift className="mx-auto text-[#fff1a1]" size={26} />
           <p className="mt-2 font-semibold">🎁 Presente especial de {selectedGift.sender_name}</p>

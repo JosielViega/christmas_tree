@@ -135,7 +135,7 @@ const CameraController: React.FC<{
   captureActive: React.MutableRefObject<boolean>;
   reducedMotion: boolean;
 }> = ({ zoomLevel, controlMode, panOffset, focusedPhoto, isRecording, recordingType, photos, captureActive, reducedMotion }) => {
-  const { camera, controls } = useThree();
+  const { camera, controls, size } = useThree();
   const targetPos = useRef(CAMERA_CONFIG.DEFAULT_POS.clone());
   const lookAtTarget = useRef(CAMERA_CONFIG.LOOK_AT_OFFSET.clone());
   const isAnimating = useRef(false);
@@ -315,8 +315,10 @@ const CameraController: React.FC<{
           const photoPos = new THREE.Vector3(...focusedPhoto.position);
           photoPos.y += TREE_OFFSET_Y; // Adjust for group offset
 
-          // Move target to the photo
-          orbitControls.target.lerp(photoPos, lerpSpeed);
+          // Keep the focused item above the mobile bottom sheet without changing its persisted position.
+          const focusTarget = lookAtTarget.current.copy(photoPos);
+          if (size.width < 640) focusTarget.y -= 1.45;
+          orbitControls.target.lerp(focusTarget, lerpSpeed);
 
           // Calculate target camera state
           const targetAngle = focusedPhoto.rotation[1];
@@ -350,7 +352,7 @@ const CameraController: React.FC<{
             photoPos.z + Math.cos(targetAngle) * targetRadius
           );
 
-          if (camera.position.distanceTo(idealPos) < 0.01 && orbitControls.target.distanceTo(photoPos) < 0.01) {
+          if (camera.position.distanceTo(idealPos) < 0.01 && orbitControls.target.distanceTo(focusTarget) < 0.01) {
             isAnimating.current = false;
           }
         } else if (zoomLevel === ZoomLevel.FULL_TREE) {
@@ -726,7 +728,7 @@ const Scene: React.FC<SceneProps> = ({
         <TreeMesh isExploded={isExploded} photos={photos} particleCount={treeParticleCount} leafDetail={performanceBudget.leafDetail} animationsEnabled={animationsEnabled} />
         <SpiralDecor isExploded={isExploded} photos={photos} lightBoost={progressionEffects.lightBoost} celebrating={isProgressionCelebrating} reducedMotion={!animationsEnabled} particleScale={performanceBudget.sparkleScale} showSpiral={effectsEnabled} showAutomaticOrnaments={automaticOrnamentsEnabled} dynamicLights={dynamicLightsEnabled} animationsEnabled={animationsEnabled} />
         <Star isExploded={isExploded} glowBoost={progressionEffects.starGlowBoost} celebrating={isProgressionCelebrating} sparkleScale={effectsEnabled ? performanceBudget.sparkleScale : 0} animationsEnabled={animationsEnabled} />
-        {giftsAndPhotosEnabled && !(isRecording && recordingType === 'ALBUM') && <Presents isExploded={isExploded} specialGiftCount={progressionEffects.specialGiftCount} premiumGifts={premiumGifts} onPremiumGiftSelect={onPremiumGiftSelect} animationsEnabled={animationsEnabled} />}
+        {giftsAndPhotosEnabled && !(isRecording && recordingType === 'ALBUM') && <Presents isExploded={isExploded} specialGiftCount={progressionEffects.specialGiftCount} premiumGifts={premiumGifts} onPremiumGiftSelect={onPremiumGiftSelect} selectedPremiumGiftId={focusedPhoto?.id.startsWith('premium-gift-') ? focusedPhoto.id.slice('premium-gift-'.length) : null} animationsEnabled={animationsEnabled} />}
 
         {/* Magic Flies / Sparkles around the tree */}
         {effectsEnabled && <Sparkles
@@ -752,6 +754,7 @@ const Scene: React.FC<SceneProps> = ({
             data={photo}
             onPhotoClick={onPhotoClick}
             isExploded={isExploded}
+            isSelected={focusedPhoto?.id === photo.id}
             animationsEnabled={animationsEnabled}
           />
         ))}
@@ -760,6 +763,7 @@ const Scene: React.FC<SceneProps> = ({
             key={ornament.public_id}
             ornament={ornament}
             isNew={ornament.public_id === newOrnamentId}
+            isSelected={focusedPhoto?.id === `ornament-${ornament.public_id}`}
             onSelect={onOrnamentSelect}
             animationsEnabled={animationsEnabled}
           />

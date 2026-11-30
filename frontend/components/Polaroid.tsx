@@ -5,11 +5,13 @@ import { COLORS } from '../constants';
 import { PhotoData } from '../types';
 import { acquirePolaroidTexture, reportPolaroidTextureApplied } from '../utils/progressiveTextures';
 import { applyPolaroidPhotoTexture } from '../utils/polaroidMaterial';
+import SelectionHalo from './SelectionHalo';
 
 interface PolaroidProps {
   data: PhotoData;
   onPhotoClick: (data: PhotoData) => void;
   isExploded?: boolean;
+  isSelected?: boolean;
   animationsEnabled?: boolean;
 }
 
@@ -17,6 +19,7 @@ const Polaroid: React.FC<PolaroidProps> = ({
   data,
   onPhotoClick,
   isExploded = false,
+  isSelected = false,
   animationsEnabled = true,
 }) => {
   const groupRef = useRef<THREE.Group>(null);
@@ -128,7 +131,7 @@ const Polaroid: React.FC<PolaroidProps> = ({
       }
 
       // Adjusted Base scale
-      const baseScale = 0.85;
+      const baseScale = isSelected ? 0.94 : 0.85;
       const targetScale = hovered ? baseScale * 1.15 : baseScale;
       scratch.scale.set(targetScale, targetScale, targetScale);
       groupRef.current.scale.lerp(scratch.scale, 0.1);
@@ -206,6 +209,7 @@ const Polaroid: React.FC<PolaroidProps> = ({
            <meshBasicMaterial color={COLORS.POLAROID_BACK} side={THREE.BackSide} />
         </mesh>
       </group>
+      {isSelected && <SelectionHalo radius={1.08} position={[0, -1.22, -0.08]} animated={animationsEnabled} />}
     </group>
   );
 };

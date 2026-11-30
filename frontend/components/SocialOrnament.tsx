@@ -3,10 +3,12 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { SocialOrnamentData } from '../types';
 import { getOrnamentSlot } from '../utils/math';
+import SelectionHalo from './SelectionHalo';
 
 interface SocialOrnamentProps {
   ornament: SocialOrnamentData;
   isNew?: boolean;
+  isSelected?: boolean;
   onSelect: (ornament: SocialOrnamentData) => void;
   animationsEnabled?: boolean;
 }
@@ -61,7 +63,7 @@ const OrnamentGeometry: React.FC<{ ornament: SocialOrnamentData }> = ({ ornament
   return <group><mesh geometry={geometries.present} material={material} /><mesh position={[0, 0, 0.37]} geometry={geometries.ribbonFront} material={ribbonMaterial} /><mesh position={[0, 0.37, 0]} geometry={geometries.ribbonTop} material={ribbonMaterial} /></group>;
 };
 
-const SocialOrnament: React.FC<SocialOrnamentProps> = ({ ornament, isNew = false, onSelect, animationsEnabled = true }) => {
+const SocialOrnament: React.FC<SocialOrnamentProps> = ({ ornament, isNew = false, isSelected = false, onSelect, animationsEnabled = true }) => {
   const group = useRef<THREE.Group>(null);
   const slot = useMemo(() => getOrnamentSlot(ornament.slot_index, ornament.layout_version), [ornament.slot_index, ornament.layout_version]);
   const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
@@ -70,7 +72,8 @@ const SocialOrnament: React.FC<SocialOrnamentProps> = ({ ornament, isNew = false
   useFrame((state, delta) => {
     if (!group.current) return;
     const elapsed = (performance.now() - appearedAt.current) / 1000;
-    const targetScale = isNew && !reducedMotion && animationsEnabled ? Math.min(1, elapsed * 2.4) : 1;
+    const selectedScale = isSelected ? 1.1 : 1;
+    const targetScale = isNew && !reducedMotion && animationsEnabled ? Math.min(selectedScale, elapsed * 2.4) : selectedScale;
     const currentScale = group.current.scale.x;
     group.current.scale.setScalar(THREE.MathUtils.lerp(currentScale, targetScale, Math.min(1, delta * 10)));
     if (!reducedMotion && animationsEnabled) {
@@ -90,6 +93,7 @@ const SocialOrnament: React.FC<SocialOrnamentProps> = ({ ornament, isNew = false
       onPointerOut={() => { document.body.style.cursor = 'auto'; }}
     >
       <OrnamentGeometry ornament={ornament} />
+      {isSelected && <SelectionHalo radius={0.88} animated={animationsEnabled} />}
       {isNew && <pointLight color={ornament.ornament_color} intensity={1.5} distance={3} decay={2} />}
     </group>
   );

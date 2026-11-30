@@ -23,24 +23,27 @@ test('owner actions fill both mobile columns and keep guidance visually discreet
   assert.doesNotMatch(app, /<p className="col-span-2 rounded-2xl border/);
 });
 
-test('visitor gets a full-width share row and balanced memory and premium actions', () => {
+test('visitor gets a full-width share row and balanced premium and own-tree actions without memories', () => {
   assert.match(app, /Compartilhar árvore/);
-  assert.match(app, /sm:hidden"><Camera size=\{17\} \/> Memórias/);
   assert.match(app, /Presente especial/);
+  assert.doesNotMatch(app, /<Camera size=\{17\} \/> Memórias<\/button>/);
   assert.match(app, /shareModalOpen && tree && \(/);
   assert.match(app, /isOwner=\{isOwner\}/);
 });
 
-test('visitor keeps free decoration and own-tree actions after the responsive reorganization', () => {
+test('visitor keeps free decoration and own-tree actions with participation shown as status', () => {
   assert.match(app, /Decorar esta árvore/);
   assert.match(app, /Minha árvore/);
   assert.match(app, /Criar minha árvore/);
+  assert.match(app, /role="status"/);
+  assert.match(app, /Você já decorou esta árvore/);
+  assert.doesNotMatch(app, /onClick=\{\(\) => visitorHasDecorated/);
 });
 
 test('free decoration follows the backend visitor participation state', () => {
   assert.match(app, /collection\.current_visitor_has_decorated/);
   assert.match(app, /visitor_already_decorated/);
-  assert.match(app, /Você já decorou esta árvore!/);
+  assert.match(app, /Você já decorou esta árvore/);
   assert.match(app, /Agora é só esperar o Natal/);
 });
 

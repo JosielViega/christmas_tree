@@ -9,6 +9,7 @@ import type { PremiumGiftData } from '../types';
 import { getPremiumGiftTransform, PREMIUM_GIFT_CLEARANCE, PREMIUM_GIFT_SCALE } from '../utils/premiumGiftLayout';
 import { getDecorativeGiftTransforms, horizontalGiftDistance } from '../utils/decorativeGiftLayout';
 import { createGiftBoxGeometry } from '../utils/giftBoxGeometry';
+import SelectionHalo from './SelectionHalo';
 export { getPremiumGiftTransform } from '../utils/premiumGiftLayout';
 
 interface PresentProps {
@@ -199,10 +200,11 @@ interface PresentsProps {
   specialGiftCount?: number;
   premiumGifts?: PremiumGiftData[];
   onPremiumGiftSelect?: (gift: PremiumGiftData) => void;
+  selectedPremiumGiftId?: string | null;
   animationsEnabled?: boolean;
 }
 
-const PremiumPresent: React.FC<{ gift: PremiumGiftData; onSelect?: (gift: PremiumGiftData) => void }> = ({ gift, onSelect }) => {
+const PremiumPresent: React.FC<{ gift: PremiumGiftData; selected?: boolean; onSelect?: (gift: PremiumGiftData) => void; animationsEnabled?: boolean }> = ({ gift, selected = false, onSelect, animationsEnabled = true }) => {
   const fallbackTexture = useGiftTexture('#0f8f54', 'checkers');
   const [publishedTexture, setPublishedTexture] = useState<THREE.Texture | null>(null);
   const transform = getPremiumGiftTransform(gift.position_index, gift.layout_version);
@@ -220,7 +222,7 @@ const PremiumPresent: React.FC<{ gift: PremiumGiftData; onSelect?: (gift: Premiu
   }, [gift.texture_url]);
   const ribbon = gift.gift_style === 'romantic' ? '#e94b68' : gift.gift_style === 'magic' ? '#9f7aea' : '#FFD700';
   return (
-    <group position={transform.position} rotation={transform.rotation} scale={PREMIUM_GIFT_SCALE}
+    <group position={transform.position} rotation={transform.rotation} scale={selected ? PREMIUM_GIFT_SCALE * 1.06 : PREMIUM_GIFT_SCALE}
       onClick={(event) => { event.stopPropagation(); onSelect?.(gift); }}
       onPointerOver={(event) => { event.stopPropagation(); document.body.style.cursor = 'pointer'; }}
       onPointerOut={() => { document.body.style.cursor = 'default'; }}>
@@ -230,11 +232,12 @@ const PremiumPresent: React.FC<{ gift: PremiumGiftData; onSelect?: (gift: Premiu
         <meshBasicMaterial color="#e7c15a" transparent opacity={0.06} depthWrite={false} />
       </mesh>
       <GiftBoxModel texture={publishedTexture ?? fallbackTexture} ribbonColor={ribbon} />
+      {selected && <SelectionHalo radius={1.28} position={[0, 0.56, -0.08]} animated={animationsEnabled} />}
     </group>
   );
 };
 
-const Presents: React.FC<PresentsProps> = ({ isExploded = false, specialGiftCount = 0, premiumGifts = [], onPremiumGiftSelect, animationsEnabled = true }) => {
+const Presents: React.FC<PresentsProps> = ({ isExploded = false, specialGiftCount = 0, premiumGifts = [], onPremiumGiftSelect, selectedPremiumGiftId = null, animationsEnabled = true }) => {
   const presents = useMemo(() => {
     const items: PresentProps[] = [];
     const patterns = ['solid', 'stripes', 'dots', 'checkers'] as const;
@@ -288,7 +291,7 @@ const Presents: React.FC<PresentsProps> = ({ isExploded = false, specialGiftCoun
       {specialPresents.slice(0, specialGiftCount).map((present, index) => (
         <PresentBox key={`special-${index}`} {...present} isExploded={isExploded} animationsEnabled={animationsEnabled} />
       ))}
-      {premiumGifts.map((gift) => <PremiumPresent key={gift.public_id} gift={gift} onSelect={onPremiumGiftSelect} />)}
+      {premiumGifts.map((gift) => <PremiumPresent key={gift.public_id} gift={gift} selected={gift.public_id === selectedPremiumGiftId} onSelect={onPremiumGiftSelect} animationsEnabled={animationsEnabled} />)}
     </group>
   );
 };
