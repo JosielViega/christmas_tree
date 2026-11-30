@@ -1,7 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { getPremiumGiftTransform, PREMIUM_GIFT_FOCUS_DISTANCE, PREMIUM_GIFT_SCALE, PREMIUM_GIFT_VISIBLE_LIMIT } from '../utils/premiumGiftLayout.ts';
+import {
+  getPremiumGiftFocusFrame,
+  getPremiumGiftTransform,
+  PREMIUM_GIFT_COMPACT_FOCUS_DISTANCE,
+  PREMIUM_GIFT_FOCUS_DISTANCE,
+  PREMIUM_GIFT_HALO_INTENSITY,
+  PREMIUM_GIFT_HALO_RADIUS,
+  PREMIUM_GIFT_MOBILE_FOCUS_DISTANCE,
+  PREMIUM_GIFT_SCALE,
+  PREMIUM_GIFT_VISIBLE_LIMIT,
+} from '../utils/premiumGiftLayout.ts';
 
 test('premium gift layout is deterministic and keeps the first visible page separated', () => {
   const first = getPremiumGiftTransform(0);
@@ -24,6 +34,17 @@ test('premium gifts gain visual presence without changing legacy layout data', (
 test('published gift focus leaves room for the whole box, bow and message card', () => {
   assert.equal(PREMIUM_GIFT_FOCUS_DISTANCE, 7.2);
   assert.ok(PREMIUM_GIFT_FOCUS_DISTANCE > 6);
+  assert.deepEqual(getPremiumGiftFocusFrame(1024, 768), { distance: 7.2, targetYOffset: 0 });
+  assert.deepEqual(getPremiumGiftFocusFrame(430, 800), { distance: PREMIUM_GIFT_MOBILE_FOCUS_DISTANCE, targetYOffset: -0.95 });
+  assert.deepEqual(getPremiumGiftFocusFrame(390, 844), { distance: PREMIUM_GIFT_COMPACT_FOCUS_DISTANCE, targetYOffset: -1.05 });
+  assert.deepEqual(getPremiumGiftFocusFrame(430, 680), { distance: PREMIUM_GIFT_COMPACT_FOCUS_DISTANCE, targetYOffset: -1.05 });
+  assert.ok(PREMIUM_GIFT_MOBILE_FOCUS_DISTANCE > PREMIUM_GIFT_FOCUS_DISTANCE);
+});
+
+test('premium gift halo follows the box scale without dominating the tree', () => {
+  const outerWorldRadius = PREMIUM_GIFT_HALO_RADIUS * 1.22 * PREMIUM_GIFT_SCALE * 1.06;
+  assert.ok(outerWorldRadius >= 1.3 && outerWorldRadius <= 1.5);
+  assert.ok(PREMIUM_GIFT_HALO_INTENSITY < 0.7);
 });
 
 test('automatic baubles are restrained and remain separate from persisted ornaments', () => {

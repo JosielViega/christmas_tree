@@ -7,9 +7,10 @@ interface SelectionHaloProps {
   radius: number;
   position?: [number, number, number];
   animated?: boolean;
+  intensity?: number;
 }
 
-const SelectionHalo: React.FC<SelectionHaloProps> = ({ radius, position = [0, 0, 0], animated = true }) => {
+const SelectionHalo: React.FC<SelectionHaloProps> = ({ radius, position = [0, 0, 0], animated = true, intensity = 1 }) => {
   const group = useRef<THREE.Group>(null);
   const outerMaterial = useRef<THREE.MeshBasicMaterial>(null);
 
@@ -17,7 +18,7 @@ const SelectionHalo: React.FC<SelectionHaloProps> = ({ radius, position = [0, 0,
     if (!group.current || !outerMaterial.current || !animated) return;
     const pulse = (Math.sin(clock.elapsedTime * 2.2) + 1) * 0.5;
     group.current.scale.setScalar(1 + pulse * 0.045);
-    outerMaterial.current.opacity = 0.28 + pulse * 0.14;
+    outerMaterial.current.opacity = (0.28 + pulse * 0.14) * intensity;
   });
 
   return (
@@ -28,7 +29,7 @@ const SelectionHalo: React.FC<SelectionHaloProps> = ({ radius, position = [0, 0,
           <meshBasicMaterial
             color="#fff1a1"
             transparent
-            opacity={0.62}
+            opacity={0.62 * intensity}
             depthTest={false}
             depthWrite={false}
             side={THREE.DoubleSide}
@@ -41,7 +42,7 @@ const SelectionHalo: React.FC<SelectionHaloProps> = ({ radius, position = [0, 0,
             ref={outerMaterial}
             color="#e7b84b"
             transparent
-            opacity={0.34}
+            opacity={0.34 * intensity}
             depthTest={false}
             depthWrite={false}
             side={THREE.DoubleSide}
@@ -49,7 +50,7 @@ const SelectionHalo: React.FC<SelectionHaloProps> = ({ radius, position = [0, 0,
             toneMapped={false}
           />
         </mesh>
-        <pointLight color="#fff1a1" intensity={0.42} distance={3.4} decay={2} />
+        <pointLight color="#fff1a1" intensity={0.42 * intensity} distance={3.4} decay={2} />
       </group>
     </Billboard>
   );

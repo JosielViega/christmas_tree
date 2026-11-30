@@ -6,7 +6,13 @@ import { COLORS, TREE_CONFIG } from '../constants';
 import { createProceduralGiftTexture } from '../utils/giftTextures';
 import type { GiftWrappingPattern } from '../utils/giftTextures';
 import type { PremiumGiftData } from '../types';
-import { getPremiumGiftTransform, PREMIUM_GIFT_CLEARANCE, PREMIUM_GIFT_SCALE } from '../utils/premiumGiftLayout';
+import {
+  getPremiumGiftTransform,
+  PREMIUM_GIFT_CLEARANCE,
+  PREMIUM_GIFT_HALO_INTENSITY,
+  PREMIUM_GIFT_HALO_RADIUS,
+  PREMIUM_GIFT_SCALE,
+} from '../utils/premiumGiftLayout';
 import { getDecorativeGiftTransforms, horizontalGiftDistance } from '../utils/decorativeGiftLayout';
 import { createGiftBoxGeometry } from '../utils/giftBoxGeometry';
 import SelectionHalo from './SelectionHalo';
@@ -232,7 +238,12 @@ const PremiumPresent: React.FC<{ gift: PremiumGiftData; selected?: boolean; onSe
         <meshBasicMaterial color="#e7c15a" transparent opacity={0.06} depthWrite={false} />
       </mesh>
       <GiftBoxModel texture={publishedTexture ?? fallbackTexture} ribbonColor={ribbon} />
-      {selected && <SelectionHalo radius={1.28} position={[0, 0.56, -0.08]} animated={animationsEnabled} />}
+      {selected && <SelectionHalo
+        radius={PREMIUM_GIFT_HALO_RADIUS}
+        position={[0, 0.56, -0.08]}
+        animated={animationsEnabled}
+        intensity={PREMIUM_GIFT_HALO_INTENSITY}
+      />}
     </group>
   );
 };

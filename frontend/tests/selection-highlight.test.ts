@@ -16,6 +16,8 @@ test('one shared low-cost halo identifies every selected scene item', () => {
   assert.match(polaroid, /isSelected && <SelectionHalo/);
   assert.match(ornament, /isSelected && <SelectionHalo/);
   assert.match(presents, /selected && <SelectionHalo/);
+  assert.match(presents, /radius=\{PREMIUM_GIFT_HALO_RADIUS\}/);
+  assert.match(presents, /intensity=\{PREMIUM_GIFT_HALO_INTENSITY\}/);
 });
 
 test('halo is procedural, non-interactive and avoids a full-screen post-processing pass', () => {
@@ -23,6 +25,7 @@ test('halo is procedural, non-interactive and avoids a full-screen post-processi
   assert.match(halo, /raycast=\{\(\) => null\}/);
   assert.match(halo, /depthWrite=\{false\}/);
   assert.match(halo, /animated/);
+  assert.match(halo, /intensity = 1/);
   assert.doesNotMatch(halo, /EffectComposer|Outline|new THREE\.Texture/);
 });
 
@@ -38,4 +41,6 @@ test('focused cards leave the scene visible on mobile and move aside on desktop'
   assert.equal((app.match(/sm:right-4/g) ?? []).length >= 3, true);
   assert.match(scene, /size\.width < 640/);
   assert.match(scene, /focusTarget\.y -= 1\.45/);
+  assert.match(scene, /getPremiumGiftFocusFrame\(size\.width, size\.height\)/);
+  assert.match(scene, /focusTarget\.y \+= premiumGiftFrame\.targetYOffset/);
 });

@@ -25,7 +25,7 @@ import type { TreeProgressionEffects } from '../utils/treeProgression';
 import type { AmbientQuality } from '../utils/ambientEffects';
 import { storyCameraFrame } from '../utils/videoFraming';
 import { markStartup, measureStartup } from '../utils/startup';
-import { PREMIUM_GIFT_FOCUS_DISTANCE } from '../utils/premiumGiftLayout';
+import { getPremiumGiftFocusFrame } from '../utils/premiumGiftLayout';
 import {
   getInitialPerformanceQuality,
   getPerformanceBudget,
@@ -316,14 +316,20 @@ const CameraController: React.FC<{
           photoPos.y += TREE_OFFSET_Y; // Adjust for group offset
 
           // Keep the focused item above the mobile bottom sheet without changing its persisted position.
+          const premiumGiftFocus = focusedPhoto.id.startsWith('premium-gift-');
+          const premiumGiftFrame = premiumGiftFocus ? getPremiumGiftFocusFrame(size.width, size.height) : null;
           const focusTarget = lookAtTarget.current.copy(photoPos);
-          if (size.width < 640) focusTarget.y -= 1.45;
+          if (premiumGiftFrame !== null) {
+            focusTarget.y += premiumGiftFrame.targetYOffset;
+          } else if (size.width < 640) {
+            focusTarget.y -= 1.45;
+          }
           orbitControls.target.lerp(focusTarget, lerpSpeed);
 
           // Calculate target camera state
           const targetAngle = focusedPhoto.rotation[1];
           const targetHeight = photoPos.y;
-          const targetRadius = focusedPhoto.id.startsWith('premium-gift-') ? PREMIUM_GIFT_FOCUS_DISTANCE : 6;
+          const targetRadius = premiumGiftFrame?.distance ?? 6;
 
           // Smoothly interpolate the state components
           // This prevents the camera from cutting through the tree
