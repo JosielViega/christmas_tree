@@ -26,3 +26,15 @@ test('public gift collections still contain no private message field', () => {
   const premiumGift = types.slice(types.indexOf('export interface PremiumGiftData'), types.indexOf('export interface PremiumGiftCollection'));
   assert.doesNotMatch(premiumGift, /\bmessage\s*:/);
 });
+
+test('secret message states are rendered only inside the authenticated owner branch', () => {
+  assert.match(app, /\{isOwner && \(\s*!selectedOrnament\.has_message \? \(/);
+  assert.match(app, /\{isOwner && \(\s*!selectedGift\.has_message \? \(/);
+
+  const ornamentCard = app.slice(app.indexOf('{selectedOrnament && !ornamentModalOpen'), app.indexOf('{selectedGift && ('));
+  const giftCard = app.slice(app.indexOf('{selectedGift && ('), app.indexOf('{toast &&'));
+  assert.equal((ornamentCard.match(/25 de dezembro/g) ?? []).length, 1);
+  assert.equal((giftCard.match(/25 de dezembro/g) ?? []).length, 1);
+  assert.match(ornamentCard, /\{isOwner && \([\s\S]*Mensagem secreta[\s\S]*25 de dezembro/);
+  assert.match(giftCard, /\{isOwner && \([\s\S]*mensagem secreta[\s\S]*25 de dezembro/i);
+});

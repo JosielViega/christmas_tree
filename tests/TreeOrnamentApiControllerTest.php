@@ -242,6 +242,23 @@ final class TreeOrnamentApiControllerTest extends TestCase
         self::assertStringNotContainsString('Mensagem temporariamente liberada', $lockedAgain->body());
     }
 
+    public function testVisitorCannotReadMessagesAfterDateOrWithManualRelease(): void
+    {
+        $creation = $this->trees->create('Cecília');
+        $secret = 'Mensagem que continua privada';
+        $this->ornaments->create($creation->tree->publicId, 'heart', 'Ana', str_repeat('r', 16), $secret);
+
+        $afterChristmas = $this->controller(new Request(), 50, $this->messageServiceAt('2026-12-25T03:00:00+00:00'))
+            ->messages($creation->tree->publicId);
+        self::assertSame(403, $afterChristmas->status());
+        self::assertStringNotContainsString($secret, $afterChristmas->body());
+
+        $manualRelease = $this->controller(new Request(), 50, $this->messageServiceAt('2026-11-01T00:00:00+00:00', true))
+            ->messages($creation->tree->publicId);
+        self::assertSame(403, $manualRelease->status());
+        self::assertStringNotContainsString($secret, $manualRelease->body());
+    }
+
     public function testLimitsOneFreeOrnamentPerVisitorAndTreeEvenAfterOwnerDeletion(): void
     {
         $firstTree = $this->trees->create('Maria');

@@ -790,16 +790,18 @@ const App: React.FC = () => {
           <p className="mt-2 font-semibold">🎁 Presente de {selectedOrnament.sender_name}</p>
           <p className="mt-1 text-xs text-white/45">Posição {selectedOrnament.slot_index + 1} de {ORNAMENT_SLOT_COUNT}</p>
           <p className="mt-1 text-xs text-white/55">{ornamentTypeLabels[selectedOrnament.ornament_type]}</p>
-          {!selectedOrnament.has_message ? (
-            <p className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/55">Este enfeite foi criado antes das mensagens secretas.</p>
-          ) : ownerMessages[selectedOrnament.public_id] ? (
-            <p className="mt-3 whitespace-pre-wrap rounded-xl border border-[#fff1a1]/20 bg-[#fff1a1]/10 p-4 text-left text-sm leading-relaxed text-white/85">{ownerMessages[selectedOrnament.public_id].message}</p>
-          ) : (
-            <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/60">
-              <LockKeyhole className="mx-auto mb-2 text-[#fff1a1]/70" size={20} />
-              <p className="font-semibold text-white/75">Mensagem secreta</p>
-              <p className="mt-1 text-xs">Esta mensagem será revelada em 25 de dezembro.</p>
-            </div>
+          {isOwner && (
+            !selectedOrnament.has_message ? (
+              <p className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/55">Este enfeite foi criado antes das mensagens secretas.</p>
+            ) : ownerMessages[selectedOrnament.public_id] ? (
+              <p className="mt-3 whitespace-pre-wrap rounded-xl border border-[#fff1a1]/20 bg-[#fff1a1]/10 p-4 text-left text-sm leading-relaxed text-white/85">{ownerMessages[selectedOrnament.public_id].message}</p>
+            ) : (
+              <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/60">
+                <LockKeyhole className="mx-auto mb-2 text-[#fff1a1]/70" size={20} />
+                <p className="font-semibold text-white/75">Mensagem secreta</p>
+                <p className="mt-1 text-xs">Esta mensagem será revelada em 25 de dezembro.</p>
+              </div>
+            )
           )}
           {isOwner && (
             <button type="button" onClick={handleDeleteOrnament} disabled={deletingOrnament} className="mt-3 inline-flex items-center gap-2 rounded-full border border-red-400/25 bg-red-400/10 px-4 py-2 text-xs font-semibold text-red-200 hover:bg-red-400/20 disabled:opacity-50">
@@ -826,21 +828,23 @@ const App: React.FC = () => {
           <button type="button" onClick={closeFocusedItem} className="absolute right-2 top-2 rounded-full p-2 text-white/50 hover:bg-white/10" aria-label="Voltar à árvore"><X size={17} /></button>
           <Gift className="mx-auto text-[#fff1a1]" size={26} />
           <p className="mt-2 font-semibold">🎁 Presente especial de {selectedGift.sender_name}</p>
-          {!selectedGift.has_message ? (
-            <p className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/55">Este presente não possui mensagem secreta.</p>
-          ) : selectedGiftMessage?.giftId === selectedGift.public_id ? (
-            <div className="mt-3 rounded-xl border border-[#fff1a1]/20 bg-[#fff1a1]/10 p-4 text-left text-sm leading-relaxed text-white/85">
-              <MailOpen className="mx-auto mb-2 text-[#fff1a1]" size={22} />
-              <p className="whitespace-pre-wrap">{selectedGiftMessage.value.message}</p>
-            </div>
-          ) : giftMessageLoadingFor === selectedGift.public_id ? (
-            <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/60"><Loader2 className="mx-auto animate-spin" size={20} /><p className="mt-2">Consultando mensagem…</p></div>
-          ) : (
-            <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/65">
-              <LockKeyhole className="mx-auto mb-2 text-[#fff1a1]/75" size={20} />
-              <p className="font-semibold text-white/80">Uma mensagem secreta espera por você!</p>
-              <p className="mt-1 text-xs">Disponível em 25 de dezembro.</p>
-            </div>
+          {isOwner && (
+            !selectedGift.has_message ? (
+              <p className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/55">Este presente não possui mensagem secreta.</p>
+            ) : selectedGiftMessage?.giftId === selectedGift.public_id ? (
+              <div className="mt-3 rounded-xl border border-[#fff1a1]/20 bg-[#fff1a1]/10 p-4 text-left text-sm leading-relaxed text-white/85">
+                <MailOpen className="mx-auto mb-2 text-[#fff1a1]" size={22} />
+                <p className="whitespace-pre-wrap">{selectedGiftMessage.value.message}</p>
+              </div>
+            ) : giftMessageLoadingFor === selectedGift.public_id ? (
+              <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/60"><Loader2 className="mx-auto animate-spin" size={20} /><p className="mt-2">Consultando mensagem…</p></div>
+            ) : (
+              <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/65">
+                <LockKeyhole className="mx-auto mb-2 text-[#fff1a1]/75" size={20} />
+                <p className="font-semibold text-white/80">Uma mensagem secreta espera por você!</p>
+                <p className="mt-1 text-xs">Disponível em 25 de dezembro.</p>
+              </div>
+            )
           )}
           {isOwner && <button type="button" onClick={handleHideGift} disabled={hidingGift} className="mt-3 inline-flex items-center gap-2 rounded-full border border-red-400/25 bg-red-400/10 px-4 py-2 text-xs font-semibold text-red-200 hover:bg-red-400/20 disabled:opacity-50">
             {hidingGift ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} Ocultar presente

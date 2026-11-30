@@ -38,6 +38,12 @@ final class TreeGiftMessageApiControllerTest extends TestCase
         $visitorOwner = new TreeOwnerSession(new Session(false));
         self::assertSame(403, $this->controller($released, $trees, $visitorOwner)->message($first->tree->publicId, $giftId)->status());
 
+        $afterChristmas = $this->giftService($repository, $publications, false, '2026-12-25T03:00:00+00:00');
+        $afterChristmasResponse = $this->controller($afterChristmas, $trees, $visitorOwner)
+            ->message($first->tree->publicId, $giftId);
+        self::assertSame(403, $afterChristmasResponse->status());
+        self::assertStringNotContainsString('Conteúdo premium privado', $afterChristmasResponse->body());
+
         $visitorOwner->grant($second->tree->publicId, $second->adminToken);
         self::assertSame(403, $this->controller($released, $trees, $visitorOwner)->message($first->tree->publicId, $giftId)->status());
 
@@ -70,8 +76,9 @@ final class TreeGiftMessageApiControllerTest extends TestCase
         InMemoryChristmasTreeRepository $trees,
         InMemoryGiftPublicationRepository $publications,
         bool $manual,
+        string $instant = '2026-11-01T00:00:00+00:00',
     ): GiftPublicationService {
-        $clock = static fn (): DateTimeImmutable => new DateTimeImmutable('2026-11-01T00:00:00+00:00');
+        $clock = static fn (): DateTimeImmutable => new DateTimeImmutable($instant);
         return new GiftPublicationService(
             $trees,
             new InMemoryChristmasTreeGiftRepository(),
