@@ -41,7 +41,7 @@ final class GiftPaymentServiceTest extends TestCase
             fn (): DateTimeImmutable => $this->now,
         );
         $upload = $this->upload();
-        $gift = $this->gifts->create($tree->publicId, 'Ana', 'classic', 'repeated', 'Mensagem', str_repeat('g', 16), true, $upload);
+        $gift = $this->gifts->create($tree->publicId, 'special', 'Ana', 'classic', 'repeated', 'Mensagem', str_repeat('g', 16), true, []);
         $this->giftId = $gift->gift->publicId;
         $this->token = (string) $gift->accessToken;
         unlink($upload['tmp_name']);
@@ -60,17 +60,17 @@ final class GiftPaymentServiceTest extends TestCase
     public function testCreatesServerPricedPixOrderAndRetriesWithoutDuplicateCharge(): void
     {
         $service = $this->service(['special' => 199, 'personalized' => 399, 'magic' => 599]);
-        $first = $service->create($this->giftId, $this->token, 'personalized', 'buyer@example.com', str_repeat('p', 16));
-        $repeat = $service->create($this->giftId, $this->token, 'personalized', 'buyer@example.com', str_repeat('p', 16));
-        self::assertSame(399, $first?->amountCents);
+        $first = $service->create($this->giftId, $this->token, 'special', 'buyer@example.com', str_repeat('p', 16));
+        $repeat = $service->create($this->giftId, $this->token, 'special', 'buyer@example.com', str_repeat('p', 16));
+        self::assertSame(199, $first?->amountCents);
         self::assertSame('BRL', $first?->currency);
         self::assertSame('pending', $first?->status);
         self::assertSame($first?->publicId, $repeat?->publicId);
         self::assertSame(1, $this->gateway->createCalls);
 
         $changedCatalog = $this->service(['special' => 299, 'personalized' => 999, 'magic' => 799]);
-        $immutable = $changedCatalog->create($this->giftId, $this->token, 'personalized', 'buyer@example.com', str_repeat('p', 16));
-        self::assertSame(399, $immutable?->amountCents);
+        $immutable = $changedCatalog->create($this->giftId, $this->token, 'special', 'buyer@example.com', str_repeat('p', 16));
+        self::assertSame(199, $immutable?->amountCents);
         self::assertSame(1, $this->gateway->createCalls);
     }
 
@@ -91,12 +91,24 @@ final class GiftPaymentServiceTest extends TestCase
         $service->create($this->giftId, $this->token, 'special', 'buyer@example.com', str_repeat('b', 16));
     }
 
+    public function testRejectsProductDifferentFromPreparedDraftBeforeCreatingOrder(): void
+    {
+        try {
+            $this->service()->create($this->giftId, $this->token, 'personalized', 'buyer@example.com', str_repeat('x', 16));
+            self::fail('A different product was accepted for the prepared draft.');
+        } catch (PaymentValidationException $exception) {
+            self::assertArrayHasKey('product_code', $exception->errors);
+            self::assertSame([], $this->orders->orders);
+            self::assertSame(0, $this->gateway->createCalls);
+        }
+    }
+
     public function testSignedWebhookConfirmsOnceWithoutPublisherDependency(): void
     {
         $service = $this->service();
-        $order = $service->create($this->giftId, $this->token, 'magic', 'buyer@example.com', str_repeat('c', 16));
+        $order = $service->create($this->giftId, $this->token, 'special', 'buyer@example.com', str_repeat('c', 16));
         $this->gateway->charge = new PaymentCharge(
-            (string) $order?->providerOrderId, 'PAY_PAID_123', (string) $order?->publicId, 599, 'BRL', 'paid', false, null, null, null,
+            (string) $order?->providerOrderId, 'PAY_PAID_123', (string) $order?->publicId, 199, 'BRL', 'paid', false, null, null, null,
         );
         self::assertTrue($service->processNotification('signature', 'request', (string) $order?->providerOrderId, '{"event":1}'));
         self::assertTrue($service->processNotification('signature', 'request', (string) $order?->providerOrderId, '{"event":1}'));

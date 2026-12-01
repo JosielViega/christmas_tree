@@ -61,6 +61,7 @@ final class GiftDraftApiControllerTest extends TestCase
 
         self::assertSame(201, $created->status());
         self::assertSame('draft', $payload['data']['gift']['status']);
+        self::assertSame('personalized', $payload['data']['gift']['product_code']);
         self::assertArrayNotHasKey('message', $payload['data']['gift']);
         self::assertStringNotContainsString('Mensagem reservada', $created->body());
         self::assertStringNotContainsString('texture_path', $created->body());
@@ -142,7 +143,7 @@ final class GiftDraftApiControllerTest extends TestCase
     {
         return new Request(
             parsedBody: [
-                'sender_name' => 'Ana', 'gift_style' => 'classic', 'composition_mode' => 'repeated',
+                'product_code' => 'personalized', 'sender_name' => 'Ana', 'gift_style' => 'classic', 'composition_mode' => 'repeated',
                 'message' => 'Mensagem reservada', 'publication_consent' => 'accepted',
             ],
             server: [

@@ -21,4 +21,14 @@ final class ChristmasTreeGiftMigrationTest extends TestCase
         self::assertStringNotContainsString('card', strtolower($sql));
         self::assertStringNotContainsString('price', strtolower($sql));
     }
+
+    public function testIncrementalProductBindingPreservesLegacyRows(): void
+    {
+        $sql = (string) file_get_contents(dirname(__DIR__) . '/database/migrations/202612010001_bind_product_to_christmas_tree_gifts.sql');
+        self::assertStringContainsString('ADD COLUMN product_code', $sql);
+        self::assertStringContainsString('product_code IS NULL', $sql);
+        self::assertStringContainsString("'special', 'personalized', 'magic'", $sql);
+        self::assertStringNotContainsString('UPDATE christmas_tree_gifts', $sql);
+        self::assertStringNotContainsString('DROP ', strtoupper($sql));
+    }
 }

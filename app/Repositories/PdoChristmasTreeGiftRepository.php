@@ -45,15 +45,15 @@ final class PdoChristmasTreeGiftRepository implements ChristmasTreeGiftRepositor
 
             $insert = $pdo->prepare(
                 'INSERT INTO christmas_tree_gifts '
-                . '(public_id, tree_id, sender_name, gift_style, composition_mode, message, texture_path, texture_sha256, status, '
+                . '(public_id, tree_id, product_code, sender_name, gift_style, composition_mode, message, texture_path, texture_sha256, status, '
                 . 'idempotency_key_hash, payload_hash, access_token_hash, created_at, expires_at) VALUES '
-                . '(:public_id, :tree_id, :sender_name, :gift_style, :composition_mode, :message, :texture_path, :texture_sha256, :status, '
+                . '(:public_id, :tree_id, :product_code, :sender_name, :gift_style, :composition_mode, :message, :texture_path, :texture_sha256, :status, '
                 . ':idempotency_key_hash, :payload_hash, :access_token_hash, :created_at, :expires_at)'
             );
             $insert->execute(['tree_id' => $treeId, ...$attributes]);
             $record = new GiftDraftRecord(
                 new GiftDraft(
-                    (int) $pdo->lastInsertId(), $treeId, (string) $attributes['public_id'],
+                    (int) $pdo->lastInsertId(), $treeId, (string) $attributes['product_code'], (string) $attributes['public_id'],
                     (string) $attributes['sender_name'], (string) $attributes['gift_style'],
                     (string) $attributes['composition_mode'], (string) $attributes['status'],
                     (string) $attributes['created_at'], (string) $attributes['expires_at'],
@@ -137,7 +137,7 @@ final class PdoChristmasTreeGiftRepository implements ChristmasTreeGiftRepositor
     {
         return new GiftDraftRecord(
             new GiftDraft(
-                (int) $row['id'], (int) $row['tree_id'], (string) $row['public_id'],
+                (int) $row['id'], (int) $row['tree_id'], isset($row['product_code']) ? (string) $row['product_code'] : null, (string) $row['public_id'],
                 (string) $row['sender_name'], (string) $row['gift_style'], (string) $row['composition_mode'],
                 (string) $row['status'], (string) $row['created_at'], (string) $row['expires_at'],
             ),

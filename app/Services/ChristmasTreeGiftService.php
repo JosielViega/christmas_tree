@@ -8,6 +8,7 @@ use App\Domain\GiftDraft;
 use App\Domain\GiftDraftCreation;
 use App\Domain\GiftDraftStatus;
 use App\Domain\GiftDraftValidationException;
+use App\Domain\GiftProductPolicy;
 use App\Domain\IdempotencyConflict;
 use App\Repositories\ChristmasTreeGiftRepository;
 use App\Repositories\ChristmasTreeRepository;
@@ -36,6 +37,7 @@ final class ChristmasTreeGiftService
     /** @param array<string, mixed> $texture */
     public function create(
         string $treePublicId,
+        string $productCode,
         string $senderName,
         string $style,
         string $mode,
@@ -50,26 +52,29 @@ final class ChristmasTreeGiftService
         }
         $senderName = $this->normalizeName($senderName);
         $message = $this->normalizeMessage($message);
-        $this->validate($senderName, $style, $mode, $message, $idempotencyKey, $publicationConsent);
+        $this->validate($productCode, $senderName, $style, $mode, $message, $idempotencyKey, $publicationConsent, $texture);
 
-        $inputHash = is_string($texture['tmp_name'] ?? null) && is_file($texture['tmp_name'])
+        $usesCustomTexture = GiftProductPolicy::usesCustomTexture($productCode);
+        $inputHash = $usesCustomTexture && is_string($texture['tmp_name'] ?? null) && is_file($texture['tmp_name'])
             ? hash_file('sha256', $texture['tmp_name'])
-            : '';
+            : 'standard';
         $payloadHash = hash('sha256', json_encode([
+            'product_code' => $productCode,
             'sender_name' => $senderName,
             'gift_style' => $style,
             'composition_mode' => $mode,
             'message' => $message,
             'texture_hash' => $inputHash,
-            'publication_consent' => true,
+            'publication_consent' => $usesCustomTexture,
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
-        $stored = $this->storage->store($texture);
+        $stored = $usesCustomTexture ? $this->storage->store($texture) : $this->storage->storeStandard();
         $accessToken = $this->randomToken(32);
         $now = ($this->clock)();
         try {
             $persistence = $this->gifts->createOrFind($tree->id, [
                 'public_id' => $this->randomPublicId(),
+                'product_code' => $productCode,
                 'sender_name' => $senderName,
                 'gift_style' => $style,
                 'composition_mode' => $mode,
@@ -149,9 +154,13 @@ final class ChristmasTreeGiftService
         return $cleaned;
     }
 
-    private function validate(string $name, string $style, string $mode, string $message, string $key, bool $consent): void
+    /** @param array<string, mixed> $texture */
+    private function validate(string $productCode, string $name, string $style, string $mode, string $message, string $key, bool $consent, array $texture): void
     {
         $errors = [];
+        if (!GiftProductPolicy::isValid($productCode)) {
+            $errors['product_code'][] = 'Escolha um produto válido.';
+        }
         $nameLength = mb_strlen($name, 'UTF-8');
         if ($nameLength < 2 || $nameLength > 40 || preg_match('/[\p{C}]/u', $name) === 1) {
             $errors['sender_name'][] = 'Informe um nome entre 2 e 40 caracteres.';
@@ -170,8 +179,11 @@ final class ChristmasTreeGiftService
         if (preg_match('/^[A-Za-z0-9_-]{16,128}$/D', $key) !== 1) {
             $errors['idempotency_key'][] = 'A chave de envio é inválida.';
         }
-        if (!$consent) {
+        if (GiftProductPolicy::usesCustomTexture($productCode) && !$consent) {
             $errors['publication_consent'][] = 'Confirme que a fotografia poderá ficar pública após uma futura publicação paga.';
+        }
+        if ($productCode === GiftProductPolicy::SPECIAL && ($texture['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $errors['texture'][] = 'O presente especial utiliza exclusivamente a embalagem natalina padrão.';
         }
         if ($errors !== []) {
             throw new GiftDraftValidationException($errors);
@@ -208,7 +220,7 @@ final class ChristmasTreeGiftService
 
     private function withStatus(GiftDraft $gift, string $status): GiftDraft
     {
-        return new GiftDraft($gift->id, $gift->treeId, $gift->publicId, $gift->senderName, $gift->giftStyle, $gift->compositionMode, $status, $gift->createdAt, $gift->expiresAt);
+        return new GiftDraft($gift->id, $gift->treeId, $gift->productCode, $gift->publicId, $gift->senderName, $gift->giftStyle, $gift->compositionMode, $status, $gift->createdAt, $gift->expiresAt);
     }
 
     private function normalizeName(string $value): string

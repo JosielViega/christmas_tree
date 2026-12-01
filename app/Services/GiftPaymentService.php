@@ -58,6 +58,9 @@ final class GiftPaymentService
         $product = $this->catalog->find($productCode);
         $email = strtolower(trim($payerEmail));
         $errors = [];
+        if ($product !== null && $gift->productCode !== null && !hash_equals($gift->productCode, $product->code)) {
+            $errors['product_code'][] = 'O produto não corresponde ao rascunho preparado.';
+        }
         if ($product === null) $errors['product_code'][] = 'Escolha um produto válido.';
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || strlen($email) > 160) $errors['payer_email'][] = 'Informe um e-mail válido para o pagamento Pix.';
         if (preg_match('/^[A-Za-z0-9_-]{16,128}$/D', $idempotencyKey) !== 1) $errors['idempotency_key'][] = 'A chave de envio é inválida.';

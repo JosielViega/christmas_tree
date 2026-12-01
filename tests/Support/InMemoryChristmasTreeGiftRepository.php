@@ -28,7 +28,7 @@ final class InMemoryChristmasTreeGiftRepository implements ChristmasTreeGiftRepo
             }
         }
         $gift = new GiftDraft(
-            $this->nextId++, $treeId, (string) $attributes['public_id'], (string) $attributes['sender_name'],
+            $this->nextId++, $treeId, (string) $attributes['product_code'], (string) $attributes['public_id'], (string) $attributes['sender_name'],
             (string) $attributes['gift_style'], (string) $attributes['composition_mode'], (string) $attributes['status'],
             (string) $attributes['created_at'], (string) $attributes['expires_at'],
         );
@@ -59,7 +59,7 @@ final class InMemoryChristmasTreeGiftRepository implements ChristmasTreeGiftRepo
             return false;
         }
         $gift = $record->gift;
-        $next = new GiftDraft($gift->id, $gift->treeId, $gift->publicId, $gift->senderName, $gift->giftStyle, $gift->compositionMode, $to, $gift->createdAt, $gift->expiresAt);
+        $next = new GiftDraft($gift->id, $gift->treeId, $gift->productCode, $gift->publicId, $gift->senderName, $gift->giftStyle, $gift->compositionMode, $to, $gift->createdAt, $gift->expiresAt);
         $this->records[$publicId] = new GiftDraftRecord($next, $record->texturePath, $record->payloadHash, $record->accessTokenHash);
         return true;
     }

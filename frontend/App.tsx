@@ -466,7 +466,13 @@ const App: React.FC = () => {
     setSelectedGiftMessage(null);
     if (tree && isOwner && gift.has_message) void loadPremiumGiftMessage(tree.public_id, gift.public_id);
     setSelectedOrnament(null);
-    setFocusedPhoto({ id: `premium-gift-${gift.public_id}`, url: '', position: transform.position, rotation: transform.rotation });
+    setFocusedPhoto({
+      id: `premium-gift-${gift.public_id}`,
+      url: '',
+      position: transform.position,
+      rotation: transform.rotation,
+      premiumGiftProductCode: gift.product_code,
+    });
     setZoomLevel(ZoomLevel.ZOOMED_IN);
   };
 

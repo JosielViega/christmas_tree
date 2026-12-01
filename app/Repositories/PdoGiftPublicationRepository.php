@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\Database;
+use App\Domain\GiftProductPolicy;
 use App\Domain\PublishedGift;
 use PDO;
 use RuntimeException;
@@ -22,7 +23,7 @@ final class PdoGiftPublicationRepository implements GiftPublicationRepository
         $pdo->beginTransaction();
         try {
             $statement = $pdo->prepare(
-                'SELECT gifts.*, gift_orders.status AS order_status FROM christmas_tree_gifts gifts '
+                'SELECT gifts.*, gift_orders.status AS order_status, gift_orders.product_code AS resolved_product_code FROM christmas_tree_gifts gifts '
                 . 'LEFT JOIN christmas_tree_gift_orders gift_orders ON gift_orders.gift_id = gifts.id '
                 . 'WHERE gifts.public_id = :public_id FOR UPDATE'
             );
@@ -84,7 +85,7 @@ final class PdoGiftPublicationRepository implements GiftPublicationRepository
     public function publishedForTree(int $treeId): array
     {
         $statement = $this->database->connection()->prepare(
-            "SELECT gifts.* FROM christmas_tree_gifts gifts INNER JOIN christmas_tree_gift_orders gift_orders ON gift_orders.gift_id = gifts.id "
+            "SELECT gifts.*, gift_orders.product_code AS resolved_product_code FROM christmas_tree_gifts gifts INNER JOIN christmas_tree_gift_orders gift_orders ON gift_orders.gift_id = gifts.id "
             . "WHERE gifts.tree_id = :tree_id AND gifts.status = 'published' AND gifts.is_visible = 1 AND gift_orders.status = 'paid' "
             . 'ORDER BY gifts.position_index ASC'
         );
@@ -95,7 +96,7 @@ final class PdoGiftPublicationRepository implements GiftPublicationRepository
     public function findVisiblePublished(string $giftPublicId): ?PublishedGift
     {
         $statement = $this->database->connection()->prepare(
-            "SELECT gifts.* FROM christmas_tree_gifts gifts INNER JOIN christmas_tree_gift_orders gift_orders ON gift_orders.gift_id = gifts.id "
+            "SELECT gifts.*, gift_orders.product_code AS resolved_product_code FROM christmas_tree_gifts gifts INNER JOIN christmas_tree_gift_orders gift_orders ON gift_orders.gift_id = gifts.id "
             . "WHERE gifts.public_id = :public_id AND gifts.status = 'published' AND gifts.is_visible = 1 AND gift_orders.status = 'paid' LIMIT 1"
         );
         $statement->execute(['public_id' => $giftPublicId]);
@@ -136,8 +137,10 @@ final class PdoGiftPublicationRepository implements GiftPublicationRepository
     /** @param array<string, mixed> $row */
     private function hydrate(array $row): PublishedGift
     {
+        $resolvedProduct = (string) ($row['resolved_product_code'] ?? '');
+        $productCode = GiftProductPolicy::isValid($resolvedProduct) ? $resolvedProduct : null;
         return new PublishedGift(
-            (int) $row['id'], (int) $row['tree_id'], (string) $row['public_id'], (string) $row['sender_name'],
+            (int) $row['id'], (int) $row['tree_id'], (string) $row['public_id'], $productCode, (string) $row['sender_name'],
             (string) $row['gift_style'], (string) $row['composition_mode'], (int) $row['position_index'],
             (int) $row['layout_version'], trim((string) $row['message']) !== '', (string) $row['texture_path'],
             (string) ($row['texture_sha256'] ?? ''), (string) $row['published_at'],

@@ -5,11 +5,13 @@ import {
   GIFT_WIZARD_STEPS,
   canAdvanceGiftWizard,
   getGiftPreviewMode,
+  getGiftWizardSteps,
   nextGiftWizardStep,
   previousGiftWizardStep,
 } from '../utils/giftWizard.ts';
 
 const complete = {
+  productCode: 'personalized',
   productSelected: true,
   photoSelected: true,
   senderName: 'Visitante',
@@ -21,6 +23,16 @@ test('guided premium flow exposes the six required stages', () => {
   assert.deepEqual(GIFT_WIZARD_STEPS.map(({ label }) => label), [
     'Escolha', 'Personalize', 'Mensagem', 'Confira', 'Pix', 'Confirmação',
   ]);
+});
+
+test('special gift uses five real stages and skips photo customization', () => {
+  assert.deepEqual(getGiftWizardSteps('special').map(({ label }) => label), [
+    'Escolha', 'Mensagem', 'Confira', 'Pix', 'Confirmação',
+  ]);
+  const special = { ...complete, productCode: 'special', photoSelected: false, consent: false };
+  assert.equal(nextGiftWizardStep(1, special), 3);
+  assert.equal(canAdvanceGiftWizard(3, special), true);
+  assert.equal(previousGiftWizardStep(3, 'special'), 1);
 });
 
 test('each editable stage validates only its contextual decision', () => {
@@ -37,8 +49,8 @@ test('navigation preserves review as the last stage before draft creation', () =
   assert.equal(nextGiftWizardStep(2, complete), 3);
   assert.equal(nextGiftWizardStep(3, complete), 4);
   assert.equal(nextGiftWizardStep(4, complete), 4);
-  assert.equal(previousGiftWizardStep(4), 3);
-  assert.equal(previousGiftWizardStep(5), 5);
+  assert.equal(previousGiftWizardStep(4, 'personalized'), 3);
+  assert.equal(previousGiftWizardStep(5, 'personalized'), 5);
 });
 
 test('mobile preview is contextual while desktop keeps the two-column preview', () => {
@@ -69,7 +81,18 @@ test('step changes preserve form data and reuse the prepared preview texture', (
   assert.doesNotMatch(transitionEffect, /set(?:Photo|Style|Mode|Crop|SenderName|Message|Consent|PayerEmail)/);
   assert.match(source, /const previewTexture = useMemo/);
   assert.match(source, /<PersonalizedGift texture=\{previewTexture\}/);
+  assert.match(source, /createStandardGiftTexture/);
+  assert.match(source, /product\.requires_photo/);
   assert.doesNotMatch(source.match(/const PersonalizedGift[\s\S]*?\n\);/)?.[0] ?? '', /createCanvasTexture/);
+});
+
+test('magic preview mirrors the larger published gift and suspends animation when hidden or reduced', () => {
+  const source = readFileSync(new URL('../components/GiftPreviewModal.tsx', import.meta.url), 'utf8');
+  assert.match(source, /magicPreview = selectedProduct\?\.code === 'magic'/);
+  assert.match(source, /scale=\{1\.65 \* \(magic \? 1\.35 : 1\)\}/);
+  assert.match(source, /magic && <MagicGiftEffect/);
+  assert.match(source, /frameloop=\{magicPreview && !reducedMotion \? 'always' : 'demand'\}/);
+  assert.match(source, /previewMode !== 'hidden'/);
 });
 
 test('payment and publication remain backend-controlled in the guided modal', () => {

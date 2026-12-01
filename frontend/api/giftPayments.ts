@@ -5,6 +5,8 @@ export interface GiftProduct {
   name: string;
   amount_cents: number;
   currency: string;
+  texture_kind: 'standard' | 'custom';
+  requires_photo: boolean;
 }
 
 export type GiftOrderStatus = 'pending' | 'paid' | 'expired' | 'cancelled' | 'refunded' | 'failed';

@@ -317,7 +317,9 @@ const CameraController: React.FC<{
 
           // Keep the focused item above the mobile bottom sheet without changing its persisted position.
           const premiumGiftFocus = focusedPhoto.id.startsWith('premium-gift-');
-          const premiumGiftFrame = premiumGiftFocus ? getPremiumGiftFocusFrame(size.width, size.height) : null;
+          const premiumGiftFrame = premiumGiftFocus
+            ? getPremiumGiftFocusFrame(size.width, size.height, focusedPhoto.premiumGiftProductCode)
+            : null;
           const focusTarget = lookAtTarget.current.copy(photoPos);
           if (premiumGiftFrame !== null) {
             focusTarget.y += premiumGiftFrame.targetYOffset;
@@ -734,7 +736,7 @@ const Scene: React.FC<SceneProps> = ({
         <TreeMesh isExploded={isExploded} photos={photos} particleCount={treeParticleCount} leafDetail={performanceBudget.leafDetail} animationsEnabled={animationsEnabled} />
         <SpiralDecor isExploded={isExploded} photos={photos} lightBoost={progressionEffects.lightBoost} celebrating={isProgressionCelebrating} reducedMotion={!animationsEnabled} particleScale={performanceBudget.sparkleScale} showSpiral={effectsEnabled} showAutomaticOrnaments={automaticOrnamentsEnabled} dynamicLights={dynamicLightsEnabled} animationsEnabled={animationsEnabled} />
         <Star isExploded={isExploded} glowBoost={progressionEffects.starGlowBoost} celebrating={isProgressionCelebrating} sparkleScale={effectsEnabled ? performanceBudget.sparkleScale : 0} animationsEnabled={animationsEnabled} />
-        {giftsAndPhotosEnabled && !(isRecording && recordingType === 'ALBUM') && <Presents isExploded={isExploded} specialGiftCount={progressionEffects.specialGiftCount} premiumGifts={premiumGifts} onPremiumGiftSelect={onPremiumGiftSelect} selectedPremiumGiftId={focusedPhoto?.id.startsWith('premium-gift-') ? focusedPhoto.id.slice('premium-gift-'.length) : null} animationsEnabled={animationsEnabled} />}
+        {giftsAndPhotosEnabled && !(isRecording && recordingType === 'ALBUM') && <Presents isExploded={isExploded} specialGiftCount={progressionEffects.specialGiftCount} premiumGifts={premiumGifts} onPremiumGiftSelect={onPremiumGiftSelect} selectedPremiumGiftId={focusedPhoto?.id.startsWith('premium-gift-') ? focusedPhoto.id.slice('premium-gift-'.length) : null} animationsEnabled={animationsEnabled} quality={activeQuality} />}
 
         {/* Magic Flies / Sparkles around the tree */}
         {effectsEnabled && <Sparkles

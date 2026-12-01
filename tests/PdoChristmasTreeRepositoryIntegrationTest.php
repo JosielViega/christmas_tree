@@ -135,15 +135,15 @@ final class PdoChristmasTreeRepositoryIntegrationTest extends TestCase
                 new PdoChristmasTreeGiftRepository($database),
                 new GiftTextureStorage($giftStorage),
             );
-            $gift = $gifts->create($created->tree->publicId, 'Visitante', 'classic', 'repeated', 'Mensagem privada', str_repeat('g', 16), true, $upload);
+            $gift = $gifts->create($created->tree->publicId, 'personalized', 'Visitante', 'classic', 'repeated', 'Mensagem privada', str_repeat('g', 16), true, $upload);
             self::assertTrue($gift->created);
             self::assertSame('draft', $gifts->findAuthorized($gift->gift->publicId, $gift->accessToken)?->status);
-            $repeatedGift = $gifts->create($created->tree->publicId, 'Visitante', 'classic', 'repeated', 'Mensagem privada', str_repeat('g', 16), true, $upload);
+            $repeatedGift = $gifts->create($created->tree->publicId, 'personalized', 'Visitante', 'classic', 'repeated', 'Mensagem privada', str_repeat('g', 16), true, $upload);
             self::assertFalse($repeatedGift->created);
             self::assertSame($gift->gift->publicId, $repeatedGift->gift->publicId);
             self::assertSame('cancelled', $gifts->cancel($gift->gift->publicId, $gift->accessToken)?->status);
 
-            $paidGift = $gifts->create($created->tree->publicId, 'Pagador', 'magic', 'featured', 'Mensagem paga', str_repeat('h', 16), true, $upload);
+            $paidGift = $gifts->create($created->tree->publicId, 'magic', 'Pagador', 'magic', 'featured', 'Mensagem paga', str_repeat('h', 16), true, $upload);
             $publication = new GiftPublicationService(
                 $treeRepository,
                 new PdoChristmasTreeGiftRepository($database),
@@ -180,10 +180,15 @@ final class PdoChristmasTreeRepositoryIntegrationTest extends TestCase
             self::assertSame('published', $payments->publicationStatus($paidGift->gift->publicId, $paidGift->accessToken));
             self::assertSame(1, (int) $pdo->query('SELECT COUNT(*) FROM christmas_tree_payment_events')->fetchColumn());
             self::assertSame('published', $pdo->query("SELECT status FROM christmas_tree_gifts WHERE id = {$paidGift->gift->id}")->fetchColumn());
+            self::assertSame('magic', $pdo->query("SELECT product_code FROM christmas_tree_gifts WHERE id = {$paidGift->gift->id}")->fetchColumn());
             self::assertSame(1, (int) $pdo->query("SELECT COUNT(*) FROM christmas_tree_gifts WHERE id = {$paidGift->gift->id} AND published_at IS NOT NULL")->fetchColumn());
+            // Simulate a pre-09G.1 row: the paid Order remains the authority for rendering benefits.
+            $pdo->exec("UPDATE christmas_tree_gifts SET product_code = NULL WHERE id = {$paidGift->gift->id}");
             $publicGifts = $publication->forTree($created->tree->publicId);
             self::assertCount(1, $publicGifts);
             self::assertSame(0, $publicGifts[0]->positionIndex);
+            self::assertSame('magic', $publicGifts[0]->productCode);
+            self::assertSame('magic', $publicGifts[0]->toPublicArray('/texture')['product_code']);
             self::assertArrayNotHasKey('message', $publicGifts[0]->toPublicArray('/texture'));
             self::assertSame($publicGifts[0]->publicId, $publication->publish($paidGift->gift->publicId)?->publicId);
             self::assertNotNull($publication->publicTexture($paidGift->gift->publicId));

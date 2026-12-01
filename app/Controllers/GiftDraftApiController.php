@@ -43,6 +43,7 @@ final class GiftDraftApiController
         try {
             $creation = $this->gifts->create(
                 $treePublicId,
+                $this->stringInput('product_code'),
                 $this->stringInput('sender_name'),
                 $this->stringInput('gift_style'),
                 $this->stringInput('composition_mode'),

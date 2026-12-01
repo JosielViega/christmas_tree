@@ -64,6 +64,41 @@ final class GiftTextureStorage
         imagefill($normalized, 0, 0, $transparent);
         imagecopy($normalized, $source, 0, 0, 0, 0, $width, $height);
 
+        return $this->persist($normalized);
+    }
+
+    public function storeStandard(): StoredGiftTexture
+    {
+        if (!extension_loaded('gd')) {
+            throw new RuntimeException('GD is required for standard gift texture processing.');
+        }
+        $image = imagecreatetruecolor(self::MAX_DIMENSION, self::MAX_DIMENSION);
+        if ($image === false) {
+            throw new RuntimeException('Unable to allocate the standard gift texture.');
+        }
+        $green = imagecolorallocate($image, 10, 66, 43);
+        $deepGreen = imagecolorallocate($image, 5, 42, 29);
+        $gold = imagecolorallocate($image, 226, 196, 94);
+        $red = imagecolorallocate($image, 176, 27, 48);
+        imagefill($image, 0, 0, $green);
+        imagesetthickness($image, 30);
+        for ($offset = -self::MAX_DIMENSION; $offset < self::MAX_DIMENSION * 2; $offset += 96) {
+            imageline($image, $offset, 0, $offset + self::MAX_DIMENSION, self::MAX_DIMENSION, $deepGreen);
+        }
+        imagesetthickness($image, 1);
+        for ($y = 38; $y < self::MAX_DIMENSION; $y += 86) {
+            for ($x = 38; $x < self::MAX_DIMENSION; $x += 86) {
+                $centerX = $x + (((int) ($y / 86)) % 2) * 24;
+                imagefilledellipse($image, $centerX, $y, 13, 13, $gold);
+                imageline($image, $centerX, $y + 8, $centerX, $y + 22, $red);
+            }
+        }
+        return $this->persist($image);
+    }
+
+    /** @param \GdImage|resource $image */
+    private function persist($image): StoredGiftTexture
+    {
         $relativeDirectory = gmdate('Y/m');
         $directory = $this->root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relativeDirectory);
         $this->ensureDirectory($directory);
@@ -72,7 +107,7 @@ final class GiftTextureStorage
         $finalPath = $directory . DIRECTORY_SEPARATOR . $filename;
         $temporaryOutput = $directory . DIRECTORY_SEPARATOR . '.' . $filename . '.tmp';
         try {
-            if (!imagepng($normalized, $temporaryOutput, 8) || !rename($temporaryOutput, $finalPath)) {
+            if (!imagepng($image, $temporaryOutput, 8) || !rename($temporaryOutput, $finalPath)) {
                 throw new RuntimeException('Unable to persist the normalized gift texture.');
             }
             chmod($finalPath, 0640);

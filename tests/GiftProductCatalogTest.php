@@ -17,5 +17,10 @@ final class GiftProductCatalogTest extends TestCase
         self::assertSame('v-test', $catalog->find('magic')?->priceVersion);
         self::assertNull($catalog->find('custom-price'));
         self::assertCount(3, $catalog->publicProducts());
+        $public = array_column($catalog->publicProducts(), null, 'code');
+        self::assertSame('standard', $public['special']['texture_kind']);
+        self::assertFalse($public['special']['requires_photo']);
+        self::assertSame('custom', $public['personalized']['texture_kind']);
+        self::assertTrue($public['magic']['requires_photo']);
     }
 }

@@ -405,6 +405,40 @@ export const createProceduralGiftTexture = (color: string, type: GiftWrappingPat
   return createCanvasTexture(canvas);
 };
 
+export const createStandardGiftTexture = (): THREE.CanvasTexture => {
+  const canvas = document.createElement('canvas');
+  canvas.width = GIFT_TEXTURE_SIZE;
+  canvas.height = GIFT_TEXTURE_SIZE;
+  const context = canvas.getContext('2d');
+  if (!context) return new THREE.CanvasTexture(canvas);
+  context.fillStyle = '#0a422b';
+  context.fillRect(0, 0, GIFT_TEXTURE_SIZE, GIFT_TEXTURE_SIZE);
+  context.strokeStyle = '#052a1d';
+  context.lineWidth = 30;
+  for (let offset = -GIFT_TEXTURE_SIZE; offset < GIFT_TEXTURE_SIZE * 2; offset += 96) {
+    context.beginPath();
+    context.moveTo(offset, 0);
+    context.lineTo(offset + GIFT_TEXTURE_SIZE, GIFT_TEXTURE_SIZE);
+    context.stroke();
+  }
+  for (let y = 38; y < GIFT_TEXTURE_SIZE; y += 86) {
+    for (let x = 38; x < GIFT_TEXTURE_SIZE; x += 86) {
+      const centerX = x + (Math.floor(y / 86) % 2) * 24;
+      context.fillStyle = '#e2c45e';
+      context.beginPath();
+      context.arc(centerX, y, 6.5, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = '#b01b30';
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(centerX, y + 8);
+      context.lineTo(centerX, y + 22);
+      context.stroke();
+    }
+  }
+  return createCanvasTexture(canvas);
+};
+
 export const disposeGiftTextures = (textures: readonly Pick<THREE.Texture, 'dispose'>[]): void => {
   textures.forEach((texture) => texture.dispose());
 };

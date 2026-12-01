@@ -21,6 +21,7 @@ export interface PhotoData {
   placeholderType?: 'snowflake' | 'bell' | 'tree';
   position: [number, number, number]; // x, y, z
   rotation: [number, number, number]; // x, y, z
+  premiumGiftProductCode?: PremiumGiftData['product_code'];
 }
 
 export interface TreeMemoryData {
@@ -118,6 +119,7 @@ export interface OrnamentCollection {
 
 export interface PremiumGiftData {
   public_id: string;
+  product_code: 'special' | 'personalized' | 'magic' | null;
   sender_name: string;
   gift_style: 'classic' | 'magic' | 'romantic';
   composition_mode: 'repeated' | 'featured';

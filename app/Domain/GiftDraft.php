@@ -9,6 +9,7 @@ final readonly class GiftDraft
     public function __construct(
         public int $id,
         public int $treeId,
+        public ?string $productCode,
         public string $publicId,
         public string $senderName,
         public string $giftStyle,
@@ -24,6 +25,7 @@ final readonly class GiftDraft
     {
         return [
             'public_id' => $this->publicId,
+            'product_code' => $this->productCode,
             'sender_name' => $this->senderName,
             'gift_style' => $this->giftStyle,
             'composition_mode' => $this->compositionMode,

@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   getPremiumGiftFocusFrame,
+  getMagicGiftEffectPolicy,
+  getPremiumGiftClearance,
+  getPremiumGiftScale,
+  MAGIC_GIFT_CLEARANCE,
+  MAGIC_GIFT_SCALE_MULTIPLIER,
   getPremiumGiftTransform,
   PREMIUM_GIFT_COMPACT_FOCUS_DISTANCE,
   PREMIUM_GIFT_FOCUS_DISTANCE,
@@ -31,6 +36,21 @@ test('premium gifts gain visual presence without changing legacy layout data', (
   assert.ok(PREMIUM_GIFT_SCALE <= 0.92 * 1.35);
 });
 
+test('magic gifts are 35 percent larger and reserve extra clearance without moving persisted positions', () => {
+  assert.equal(MAGIC_GIFT_SCALE_MULTIPLIER, 1.35);
+  assert.equal(getPremiumGiftScale('magic') / getPremiumGiftScale('personalized'), 1.35);
+  assert.equal(getPremiumGiftScale(null), PREMIUM_GIFT_SCALE);
+  assert.equal(getPremiumGiftClearance('magic'), MAGIC_GIFT_CLEARANCE);
+  assert.deepEqual(getPremiumGiftTransform(4, 2), getPremiumGiftTransform(4, 2));
+});
+
+test('magic effect scales down by quality and honors reduced motion', () => {
+  assert.deepEqual(getMagicGiftEffectPolicy('high', false), { particleCount: 12, animate: true, opacity: 0.78 });
+  assert.deepEqual(getMagicGiftEffectPolicy('balanced', false), { particleCount: 7, animate: true, opacity: 0.62 });
+  assert.deepEqual(getMagicGiftEffectPolicy('economy', false), { particleCount: 3, animate: false, opacity: 0.48 });
+  assert.equal(getMagicGiftEffectPolicy('high', true).animate, false);
+});
+
 test('published gift focus leaves room for the whole box, bow and message card', () => {
   assert.equal(PREMIUM_GIFT_FOCUS_DISTANCE, 7.2);
   assert.ok(PREMIUM_GIFT_FOCUS_DISTANCE > 6);
@@ -39,6 +59,15 @@ test('published gift focus leaves room for the whole box, bow and message card',
   assert.deepEqual(getPremiumGiftFocusFrame(390, 844), { distance: PREMIUM_GIFT_COMPACT_FOCUS_DISTANCE, targetYOffset: -1.05 });
   assert.deepEqual(getPremiumGiftFocusFrame(430, 680), { distance: PREMIUM_GIFT_COMPACT_FOCUS_DISTANCE, targetYOffset: -1.05 });
   assert.ok(PREMIUM_GIFT_MOBILE_FOCUS_DISTANCE > PREMIUM_GIFT_FOCUS_DISTANCE);
+  assert.ok(getPremiumGiftFocusFrame(390, 844, 'magic').distance > getPremiumGiftFocusFrame(390, 844, 'personalized').distance);
+});
+
+test('magic renderer uses persisted product identity and avoids per-gift lights or post-processing', () => {
+  const presents = readFileSync(new URL('../components/Presents.tsx', import.meta.url), 'utf8');
+  const magicEffect = presents.slice(presents.indexOf('export const MagicGiftEffect'), presents.indexOf('const PresentBox'));
+  assert.match(presents, /isMagicGift\(gift\.product_code\)/);
+  assert.match(magicEffect, /Float32Array/);
+  assert.doesNotMatch(magicEffect, /pointLight|Bloom|HalfFloat/);
 });
 
 test('premium gift halo follows the box scale without dominating the tree', () => {

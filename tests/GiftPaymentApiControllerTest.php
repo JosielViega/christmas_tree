@@ -158,7 +158,7 @@ final class GiftPaymentApiControllerTest extends TestCase
         );
         $upload = $this->upload();
         $draft = $gifts->create(
-            $ownerTree->tree->publicId, 'Ana', 'classic', 'repeated', 'Mensagem privada',
+            $ownerTree->tree->publicId, 'personalized', 'Ana', 'classic', 'repeated', 'Mensagem privada',
             str_repeat('d', 16), true, $upload,
         );
         $owner = new TreeOwnerSession($this->session);
@@ -193,7 +193,7 @@ final class GiftPaymentApiControllerTest extends TestCase
         );
         $upload = $this->upload();
         $draft = $gifts->create(
-            $friendTree->tree->publicId, 'Lia', 'magic', 'featured', 'Presente para amiga',
+            $friendTree->tree->publicId, 'personalized', 'Lia', 'magic', 'featured', 'Presente para amiga',
             str_repeat('e', 16), true, $upload,
         );
         $owner = new TreeOwnerSession($this->session);

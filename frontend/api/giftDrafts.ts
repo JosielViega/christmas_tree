@@ -2,6 +2,7 @@ export type GiftDraftStatus = 'draft' | 'paid' | 'published' | 'cancelled' | 'ex
 
 export interface GiftDraftData {
   public_id: string;
+  product_code: string | null;
   sender_name: string;
   gift_style: string;
   composition_mode: string;
@@ -56,17 +57,20 @@ const parseResponse = async <T>(response: Response): Promise<T> => {
 
 export const prepareGiftDraft = async (
   treePublicId: string,
-  values: { senderName: string; style: string; mode: string; message: string; texture: Blob },
+  values: { productCode: string; senderName: string; style: string; mode: string; message: string; texture?: Blob },
   csrfToken: string,
   idempotencyKey: string,
 ): Promise<GiftDraftAccess> => {
   const body = new FormData();
+  body.set('product_code', values.productCode);
   body.set('sender_name', values.senderName);
   body.set('gift_style', values.style);
   body.set('composition_mode', values.mode);
   body.set('message', values.message);
-  body.set('publication_consent', 'accepted');
-  body.set('texture', values.texture, 'gift-texture.png');
+  if (values.texture) {
+    body.set('publication_consent', 'accepted');
+    body.set('texture', values.texture, 'gift-texture.png');
+  }
   const response = await request(`/api/trees/${encodeURIComponent(treePublicId)}/gift-drafts`, {
     method: 'POST',
     credentials: 'same-origin',

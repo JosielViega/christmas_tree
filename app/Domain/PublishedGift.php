@@ -10,6 +10,7 @@ final readonly class PublishedGift
         public int $id,
         public int $treeId,
         public string $publicId,
+        public ?string $productCode,
         public string $senderName,
         public string $giftStyle,
         public string $compositionMode,
@@ -26,6 +27,7 @@ final readonly class PublishedGift
     {
         return [
             'public_id' => $this->publicId,
+            'product_code' => $this->productCode,
             'sender_name' => $this->senderName,
             'gift_style' => $this->giftStyle,
             'composition_mode' => $this->compositionMode,

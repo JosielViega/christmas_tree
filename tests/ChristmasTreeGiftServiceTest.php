@@ -46,8 +46,8 @@ final class ChristmasTreeGiftServiceTest extends TestCase
         $tree = $this->trees->create('Árvore')->tree;
         $service = $this->service();
         $upload = $this->upload();
-        $first = $service->create($tree->publicId, ' Ana  Silva ', 'classic', 'repeated', 'Feliz Natal!', str_repeat('a', 16), true, $upload);
-        $repeat = $service->create($tree->publicId, 'Ana Silva', 'classic', 'repeated', 'Feliz Natal!', str_repeat('a', 16), true, $upload);
+        $first = $service->create($tree->publicId, 'personalized', ' Ana  Silva ', 'classic', 'repeated', 'Feliz Natal!', str_repeat('a', 16), true, $upload);
+        $repeat = $service->create($tree->publicId, 'personalized', 'Ana Silva', 'classic', 'repeated', 'Feliz Natal!', str_repeat('a', 16), true, $upload);
 
         self::assertTrue($first->created);
         self::assertNotEmpty($first->accessToken);
@@ -60,7 +60,7 @@ final class ChristmasTreeGiftServiceTest extends TestCase
 
         $this->expectException(IdempotencyConflict::class);
         try {
-            $service->create($tree->publicId, 'Ana Silva', 'classic', 'repeated', 'Mensagem alterada', str_repeat('a', 16), true, $upload);
+            $service->create($tree->publicId, 'personalized', 'Ana Silva', 'classic', 'repeated', 'Mensagem alterada', str_repeat('a', 16), true, $upload);
         } finally {
             unlink($upload['tmp_name']);
         }
@@ -71,14 +71,14 @@ final class ChristmasTreeGiftServiceTest extends TestCase
         $tree = $this->trees->create('Árvore')->tree;
         $upload = $this->upload();
         try {
-            $this->service()->create($tree->publicId, 'x', 'invalid', 'wrong', '', 'short', false, $upload);
+            $this->service()->create($tree->publicId, 'personalized', 'x', 'invalid', 'wrong', '', 'short', false, $upload);
             self::fail('Validation should fail.');
         } catch (GiftDraftValidationException $exception) {
             foreach (['sender_name', 'gift_style', 'composition_mode', 'message', 'idempotency_key', 'publication_consent'] as $field) {
                 self::assertArrayHasKey($field, $exception->errors);
             }
         }
-        self::assertNull($this->service()->create('AbCdEf1234_-', 'Ana', 'classic', 'repeated', 'Mensagem', str_repeat('b', 16), true, $upload));
+        self::assertNull($this->service()->create('AbCdEf1234_-', 'personalized', 'Ana', 'classic', 'repeated', 'Mensagem', str_repeat('b', 16), true, $upload));
         unlink($upload['tmp_name']);
     }
 
@@ -87,7 +87,7 @@ final class ChristmasTreeGiftServiceTest extends TestCase
         $tree = $this->trees->create('Árvore')->tree;
         $upload = $this->upload();
         $service = $this->service(1);
-        $creation = $service->create($tree->publicId, 'Ana', 'magic', 'featured', 'Mensagem privada', str_repeat('c', 16), true, $upload);
+        $creation = $service->create($tree->publicId, 'personalized', 'Ana', 'magic', 'featured', 'Mensagem privada', str_repeat('c', 16), true, $upload);
         self::assertNull($service->findAuthorized($creation->gift->publicId, str_repeat('x', 43)));
         self::assertSame('draft', $service->findAuthorized($creation->gift->publicId, $creation->accessToken)->status);
         self::assertSame('cancelled', $service->cancel($creation->gift->publicId, $creation->accessToken)->status);
@@ -95,7 +95,7 @@ final class ChristmasTreeGiftServiceTest extends TestCase
         self::assertSame('', $this->gifts->records[$creation->gift->publicId]->texturePath);
 
         $secondUpload = $this->upload();
-        $second = $service->create($tree->publicId, 'Bia', 'romantic', 'repeated', 'Outra mensagem', str_repeat('d', 16), true, $secondUpload);
+        $second = $service->create($tree->publicId, 'personalized', 'Bia', 'romantic', 'repeated', 'Outra mensagem', str_repeat('d', 16), true, $secondUpload);
         $this->now = $this->now->modify('+2 hours');
         self::assertSame('expired', $service->findAuthorized($second->gift->publicId, $second->accessToken)->status);
         self::assertSame(0, $service->cleanupExpired());
@@ -109,8 +109,8 @@ final class ChristmasTreeGiftServiceTest extends TestCase
         $service = $this->service();
         $firstUpload = $this->upload();
         $secondUpload = $this->upload();
-        $first = $service->create($tree->publicId, 'Mesmo visitante', 'classic', 'repeated', 'Primeiro presente', str_repeat('u', 16), true, $firstUpload);
-        $second = $service->create($tree->publicId, 'Mesmo visitante', 'magic', 'featured', 'Segundo presente', str_repeat('v', 16), true, $secondUpload);
+        $first = $service->create($tree->publicId, 'personalized', 'Mesmo visitante', 'classic', 'repeated', 'Primeiro presente', str_repeat('u', 16), true, $firstUpload);
+        $second = $service->create($tree->publicId, 'magic', 'Mesmo visitante', 'magic', 'featured', 'Segundo presente', str_repeat('v', 16), true, $secondUpload);
 
         self::assertTrue($first->created);
         self::assertTrue($second->created);
@@ -118,6 +118,50 @@ final class ChristmasTreeGiftServiceTest extends TestCase
         self::assertCount(2, $this->gifts->records);
         unlink($firstUpload['tmp_name']);
         unlink($secondUpload['tmp_name']);
+    }
+
+    public function testSpecialUsesServerStandardTextureAndRejectsClientTexture(): void
+    {
+        $tree = $this->trees->create('Arvore')->tree;
+        $service = $this->service();
+        $creation = $service->create(
+            $tree->publicId, 'special', 'Ana', 'classic', 'repeated', 'Com carinho',
+            str_repeat('s', 16), false, [],
+        );
+
+        self::assertSame('special', $creation?->gift->productCode);
+        $record = $this->gifts->records[$creation->gift->publicId];
+        self::assertNotSame('', $record->texturePath);
+        self::assertSame(512, getimagesize($this->storage . '/' . str_replace('/', DIRECTORY_SEPARATOR, $record->texturePath))[0]);
+
+        $upload = $this->upload();
+        try {
+            $service->create(
+                $tree->publicId, 'special', 'Bia', 'classic', 'repeated', 'Outro presente',
+                str_repeat('t', 16), false, $upload,
+            );
+            self::fail('Special gift accepted a custom texture.');
+        } catch (GiftDraftValidationException $exception) {
+            self::assertArrayHasKey('texture', $exception->errors);
+        } finally {
+            unlink($upload['tmp_name']);
+        }
+    }
+
+    public function testPersonalizedAndMagicRequireUploadedTexture(): void
+    {
+        $tree = $this->trees->create('Arvore')->tree;
+        foreach (['personalized', 'magic'] as $index => $productCode) {
+            try {
+                $this->service()->create(
+                    $tree->publicId, $productCode, 'Ana', 'classic', 'repeated', 'Com fotografia',
+                    str_repeat((string) ($index + 5), 16), true, [],
+                );
+                self::fail($productCode . ' accepted no texture.');
+            } catch (GiftDraftValidationException $exception) {
+                self::assertArrayHasKey('texture', $exception->errors);
+            }
+        }
     }
 
     private function service(int $hours = 24): ChristmasTreeGiftService
