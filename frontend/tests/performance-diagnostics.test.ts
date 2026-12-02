@@ -12,6 +12,10 @@ import {
   summarizeDiagnosticFrames,
 } from '../utils/performanceDiagnostics.ts';
 import type { PerformanceMetrics } from '../utils/performanceDiagnostics.ts';
+import {
+  OPTIMIZED_LOWER_QUALITY_ISOLATION,
+  resolveSceneRenderingVisibility,
+} from '../utils/sceneRenderingPolicy.ts';
 
 const metrics: PerformanceMetrics = {
   averageFps: 50,
@@ -140,7 +144,7 @@ test('isolation presets remove only the declared render groups and restore the f
 test('candidate presets expose the requested A through K comparison order', () => {
   const labels = DIAGNOSTIC_ISOLATIONS.slice(0, 11).map((item) => item.label);
   assert.deepEqual(labels, [
-    'A — Original (cena completa)',
+    'A — Original histórica (Standard + PointLight)',
     'B — Lambert',
     'C — Premium sem PointLight',
     'D — Lambert + Premium otimizado',
@@ -150,8 +154,50 @@ test('candidate presets expose the requested A through K comparison order', () =
     'H — Lambert calibrado + Premium otimizado',
     'I — Lambert + ambiente por normal',
     'J — Lambert + ambiente difuso aproximado',
-    'K — Ambiente difuso + Premium otimizado',
+    'K — Otimizada (ambiente difuso + Premium sem PointLight)',
   ]);
+});
+
+test('normal balanced and economy rendering promote K while high remains original', () => {
+  assert.equal(OPTIMIZED_LOWER_QUALITY_ISOLATION, 'candidate-environment-combined');
+  for (const quality of ['balanced', 'economy'] as const) {
+    const rendering = resolveSceneRenderingVisibility(quality, false, 'full');
+    assert.equal(rendering.leafBenchmarkMode, 'lambert-environment-diffuse');
+    assert.equal(rendering.premiumBenchmarkMode, 'emissive-lighting');
+  }
+  const high = resolveSceneRenderingVisibility('high', false, 'candidate-environment-combined');
+  assert.equal(high.leafBenchmarkMode, 'original');
+  assert.equal(high.premiumBenchmarkMode, 'full');
+});
+
+test('diagnostic A stays historical and K stays optimized without affecting high quality', () => {
+  for (const quality of ['balanced', 'economy'] as const) {
+    const historical = resolveSceneRenderingVisibility(quality, true, 'full');
+    assert.equal(historical.leafBenchmarkMode, 'original');
+    assert.equal(historical.premiumBenchmarkMode, 'full');
+
+    const optimized = resolveSceneRenderingVisibility(quality, true, 'candidate-environment-combined');
+    assert.equal(optimized.leafBenchmarkMode, 'lambert-environment-diffuse');
+    assert.equal(optimized.premiumBenchmarkMode, 'emissive-lighting');
+  }
+  const highDiagnostic = resolveSceneRenderingVisibility('high', true, 'candidate-environment-combined');
+  assert.equal(highDiagnostic.leafBenchmarkMode, 'original');
+  assert.equal(highDiagnostic.premiumBenchmarkMode, 'full');
+});
+
+test('A and K switching preserves gift textures, photographs and capture architecture', () => {
+  const scene = readFileSync(new URL('../components/Scene.tsx', import.meta.url), 'utf8');
+  const presents = readFileSync(new URL('../components/Presents.tsx', import.meta.url), 'utf8');
+  const tree = readFileSync(new URL('../components/TreeMesh.tsx', import.meta.url), 'utf8');
+
+  assert.match(scene, /resolveSceneRenderingVisibility\(activeQuality, diagnosticsEnabled, effectiveDiagnosticIsolation\)/);
+  assert.match(scene, /<StoryCaptureController/);
+  assert.match(scene, /<StoryCaptureFillLights/);
+  assert.match(presents, /\[publishedTextureEnabled, gift\.texture_url\]/);
+  assert.match(presents, /publishedTexture \?\? fallbackTexture/);
+  assert.match(tree, /const material = useMemo\(\(\) => \{/);
+  assert.match(tree, /useEffect\(\(\) => \(\) => material\.dispose\(\), \[material\]\)/);
+  assert.doesNotMatch(tree, /useFrame\([\s\S]*new THREE\.MeshLambertMaterial/);
 });
 
 test('tree-only benchmark keeps foliage and necessary lighting while removing secondary scene groups', () => {

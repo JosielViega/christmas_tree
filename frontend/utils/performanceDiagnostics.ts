@@ -16,7 +16,7 @@ export const DIAGNOSTIC_SCENARIOS = [
 export type DiagnosticScenario = (typeof DIAGNOSTIC_SCENARIOS)[number]['value'];
 
 export const DIAGNOSTIC_ISOLATIONS = [
-  { value: 'full', label: 'A — Original (cena completa)', implementation: 'Cena normal; nenhum grupo é removido.' },
+  { value: 'full', label: 'A — Original histórica (Standard + PointLight)', implementation: 'Referência anterior à promoção: cena completa com folhagem Standard e luz pontual individual nos presentes.' },
   { value: 'candidate-lambert', label: 'B — Lambert', implementation: 'Candidata: troca somente a folhagem externa por Lambert, preservando textura, geometria, faces e profundidade.' },
   { value: 'candidate-premium-emissive', label: 'C — Premium sem PointLight', implementation: 'Candidata: remove a luz pontual individual e preserva a percepção luminosa com emissividade nas fitas.' },
   { value: 'candidate-combined', label: 'D — Lambert + Premium otimizado', implementation: 'Candidata combinada identificada: folhagem Lambert e presentes com fitas emissivas sem PointLight.' },
@@ -26,7 +26,7 @@ export const DIAGNOSTIC_ISOLATIONS = [
   { value: 'candidate-calibrated-combined', label: 'H — Lambert calibrado + Premium otimizado', implementation: 'Combina o preenchimento emissivo de F com as fitas premium emissivas sem PointLight; não altera os demais efeitos.' },
   { value: 'candidate-lambert-normal-ambient', label: 'I — Lambert + ambiente por normal', implementation: 'Experimento: acrescenta ao Lambert um preenchimento hemisférico barato orientado pela normal mundial, preservando contraste entre topo e base.' },
   { value: 'candidate-lambert-environment', label: 'J — Lambert + ambiente difuso aproximado', implementation: 'Experimento: aproxima o ambiente procedural com uma base difusa pré-calibrada de baixa ordem, sem amostrar cubemap nem executar PBR.' },
-  { value: 'candidate-environment-combined', label: 'K — Ambiente difuso + Premium otimizado', implementation: 'Combina a aproximação ambiental de J com fitas premium emissivas sem PointLight; permanece exclusivamente diagnóstica.' },
+  { value: 'candidate-environment-combined', label: 'K — Otimizada (ambiente difuso + Premium sem PointLight)', implementation: 'Configuração promovida nos perfis Equilibrado e Econômico: aproximação ambiental de J com fitas premium emissivas sem PointLight.' },
   { value: 'no-stars', label: 'Sem céu estrelado', implementation: 'Desmonta Stars; renderização e atualização são suspensas.' },
   { value: 'no-ambient', label: 'Sem partículas/ambiente', implementation: 'Desmonta neve, trenó, estrela cadente e Sparkles; renderização e useFrame são suspensos.' },
   { value: 'no-premium-gifts', label: 'Sem presentes premium', implementation: 'Desmonta somente presentes publicados; caixas decorativas permanecem.' },

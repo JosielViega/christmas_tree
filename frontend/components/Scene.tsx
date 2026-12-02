@@ -42,10 +42,10 @@ import {
 import type { DiagnosticSampleResult, DiagnosticSampleSession, PerformanceMetrics } from './PerformanceDiagnostics';
 import {
   DIAGNOSTIC_SAMPLE_DURATION_MS,
-  getDiagnosticIsolationVisibility,
   isPerformanceDiagnosticsEnabled,
 } from '../utils/performanceDiagnostics';
 import type { DiagnosticIsolation, DiagnosticScenario } from '../utils/performanceDiagnostics';
+import { resolveSceneRenderingVisibility } from '../utils/sceneRenderingPolicy';
 
 interface SceneProps {
   photos: PhotoData[];
@@ -659,8 +659,8 @@ const Scene: React.FC<SceneProps> = ({
   const activeQuality = resolveGraphicsQuality(qualityPreference, initialQuality);
   const effectiveDiagnosticIsolation = diagnosticsEnabled && activeQuality !== 'high' ? diagnosticIsolation : 'full';
   const isolationVisibility = useMemo(
-    () => getDiagnosticIsolationVisibility(effectiveDiagnosticIsolation),
-    [effectiveDiagnosticIsolation],
+    () => resolveSceneRenderingVisibility(activeQuality, diagnosticsEnabled, effectiveDiagnosticIsolation),
+    [activeQuality, diagnosticsEnabled, effectiveDiagnosticIsolation],
   );
   const performanceBudget = getPerformanceBudget(activeQuality);
   const activeDpr = getPerformanceDpr(activeQuality, window.devicePixelRatio);
