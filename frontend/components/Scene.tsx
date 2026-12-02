@@ -36,11 +36,15 @@ import {
 import { resolveGraphicsQuality } from '../utils/graphicsQuality';
 import type { GraphicsQualityPreference } from '../utils/graphicsQuality';
 import {
-  DEFAULT_DIAGNOSTIC_SETTINGS,
   PerformanceDiagnosticsPanel,
   PerformanceProbe,
 } from './PerformanceDiagnostics';
-import type { DiagnosticSettings, PerformanceMetrics } from './PerformanceDiagnostics';
+import type { DiagnosticSampleResult, DiagnosticSampleSession, PerformanceMetrics } from './PerformanceDiagnostics';
+import {
+  DIAGNOSTIC_SAMPLE_DURATION_MS,
+  isPerformanceDiagnosticsEnabled,
+} from '../utils/performanceDiagnostics';
+import type { DiagnosticScenario } from '../utils/performanceDiagnostics';
 
 interface SceneProps {
   photos: PhotoData[];
@@ -645,22 +649,38 @@ const Scene: React.FC<SceneProps> = ({
     viewportHeight: window.innerHeight,
   }), []);
   const initialQuality = useMemo(() => getInitialPerformanceQuality(capabilities), [capabilities]);
-  const [diagnosticSettings, setDiagnosticSettings] = useState<DiagnosticSettings>(DEFAULT_DIAGNOSTIC_SETTINGS);
   const [performanceMetrics, setPerformanceMetrics] = useState<PerformanceMetrics | null>(null);
-  const diagnosticsEnabled = import.meta.env.DEV && new URLSearchParams(window.location.search).get('perf') === '1';
-  const activeQuality = diagnosticsEnabled && diagnosticSettings.quality !== 'auto'
-    ? diagnosticSettings.quality
-    : resolveGraphicsQuality(qualityPreference, initialQuality);
+  const [diagnosticSample, setDiagnosticSample] = useState<DiagnosticSampleSession | null>(null);
+  const [diagnosticResult, setDiagnosticResult] = useState<DiagnosticSampleResult | null>(null);
+  const diagnosticSequence = useRef(0);
+  const diagnosticsEnabled = useMemo(() => isPerformanceDiagnosticsEnabled(window.location.search), []);
+  const activeQuality = resolveGraphicsQuality(qualityPreference, initialQuality);
   const performanceBudget = getPerformanceBudget(activeQuality);
-  const activeDpr = getPerformanceDpr(activeQuality, window.devicePixelRatio, diagnosticsEnabled && diagnosticSettings.reducedDpr);
+  const activeDpr = getPerformanceDpr(activeQuality, window.devicePixelRatio);
   const treeParticleCount = getTreeParticleCount(activeQuality, TREE_CONFIG.PARTICLE_COUNT);
   const ambientQuality: AmbientQuality = activeQuality === 'high' ? 'full' : activeQuality === 'balanced' ? 'reduced' : 'off';
-  const effectsEnabled = !diagnosticsEnabled || diagnosticSettings.effects;
-  const dynamicLightsEnabled = !diagnosticsEnabled || diagnosticSettings.dynamicLights;
-  const automaticOrnamentsEnabled = !diagnosticsEnabled || diagnosticSettings.automaticOrnaments;
-  const giftsAndPhotosEnabled = !diagnosticsEnabled || diagnosticSettings.giftsAndPhotos;
-  const animationsEnabled = !reducedMotion && (!diagnosticsEnabled || diagnosticSettings.animations);
+  const effectsEnabled = true;
+  const dynamicLightsEnabled = true;
+  const automaticOrnamentsEnabled = true;
+  const giftsAndPhotosEnabled = true;
+  const animationsEnabled = !reducedMotion;
   const safePostProcessing = initialQuality === 'high' ? performanceBudget.postProcessing : 'off';
+  const startDiagnosticSample = (scenario: DiagnosticScenario) => {
+    diagnosticSequence.current += 1;
+    setDiagnosticResult(null);
+    setDiagnosticSample({
+      id: diagnosticSequence.current,
+      scenario,
+      startedAt: new Date().toISOString(),
+      durationMs: DIAGNOSTIC_SAMPLE_DURATION_MS,
+      active: true,
+    });
+  };
+  const stopDiagnosticSample = () => setDiagnosticSample((current) => current ? { ...current, active: false } : null);
+  const completeDiagnosticSample = (result: DiagnosticSampleResult) => {
+    setDiagnosticResult(result);
+    setDiagnosticSample(null);
+  };
 
   return (
     <>
@@ -688,7 +708,12 @@ const Scene: React.FC<SceneProps> = ({
       <SceneReadiness enabled={essentialReady} onEvent={onStartupEvent} />
       <color attach="background" args={[COLORS.BACKGROUND]} />
       <fog attach="fog" args={[COLORS.BACKGROUND, 55, 115]} />
-      <PerformanceProbe enabled={diagnosticsEnabled} onMetrics={setPerformanceMetrics} />
+      {diagnosticsEnabled && <PerformanceProbe
+        quality={activeQuality}
+        sample={diagnosticSample}
+        onMetrics={setPerformanceMetrics}
+        onSampleComplete={completeDiagnosticSample}
+      />}
       <CameraController
         zoomLevel={zoomLevel}
         controlMode={controlMode}
@@ -789,7 +814,14 @@ const Scene: React.FC<SceneProps> = ({
       />
     </Canvas>
     </SceneErrorBoundary>
-    {diagnosticsEnabled && <PerformanceDiagnosticsPanel metrics={performanceMetrics} settings={diagnosticSettings} activeQuality={activeQuality} onChange={setDiagnosticSettings} />}
+    {diagnosticsEnabled && <PerformanceDiagnosticsPanel
+      metrics={performanceMetrics}
+      activeQuality={activeQuality}
+      sample={diagnosticSample}
+      result={diagnosticResult}
+      onStartSample={startDiagnosticSample}
+      onStopSample={stopDiagnosticSample}
+    />}
     </>
   );
 };

@@ -1,134 +1,206 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
 import type { PerformanceQuality } from '../utils/performance';
-import { summarizeFrameTimes } from '../utils/performance';
+import {
+  copyDiagnosticText,
+  createDiagnosticReport,
+  DIAGNOSTIC_ROLLING_CAPACITY,
+  DIAGNOSTIC_SAMPLE_CAPACITY,
+  DIAGNOSTIC_SAMPLE_DURATION_MS,
+  DIAGNOSTIC_SCENARIOS,
+  FrameTimeBuffer,
+  getLimitedBrowserIdentity,
+  summarizeDiagnosticFrames,
+} from '../utils/performanceDiagnostics';
+import type {
+  DiagnosticSampleResult,
+  DiagnosticSampleSession,
+  DiagnosticScenario,
+  PerformanceMetrics,
+} from '../utils/performanceDiagnostics';
 
-export interface PerformanceMetrics {
-  averageFps: number;
-  minimumFps: number;
-  averageFrameMs: number;
-  p95FrameMs: number;
-  p99FrameMs: number;
-  drawCalls: number;
-  triangles: number;
-  textures: number;
-  geometries: number;
-  dpr: number;
-  width: number;
-  height: number;
-  timeToInteractiveMs: number | null;
-  deviceMemoryGb: number | null;
-  jsHeapMb: number | null;
-  contextLosses: number;
-}
+export type { DiagnosticSampleResult, DiagnosticSampleSession, PerformanceMetrics } from '../utils/performanceDiagnostics';
 
-export interface DiagnosticSettings {
-  quality: 'auto' | PerformanceQuality;
-  effects: boolean;
-  dynamicLights: boolean;
-  automaticOrnaments: boolean;
-  giftsAndPhotos: boolean;
-  animations: boolean;
-  reducedDpr: boolean;
-}
-
-export const DEFAULT_DIAGNOSTIC_SETTINGS: DiagnosticSettings = {
-  quality: 'auto',
-  effects: true,
-  dynamicLights: true,
-  automaticOrnaments: true,
-  giftsAndPhotos: true,
-  animations: true,
-  reducedDpr: false,
-};
+const metric = (value: number, digits = 1) => value.toFixed(digits);
 
 export const PerformanceProbe: React.FC<{
-  enabled: boolean;
+  quality: PerformanceQuality;
+  sample: DiagnosticSampleSession | null;
   onMetrics: (metrics: PerformanceMetrics) => void;
-}> = ({ enabled, onMetrics }) => {
+  onSampleComplete: (result: DiagnosticSampleResult) => void;
+}> = ({ quality, sample, onMetrics, onSampleComplete }) => {
   const gl = useThree((state) => state.gl);
   const size = useThree((state) => state.size);
-  const samples = useRef<number[]>([]);
-  const lastReport = useRef(0);
+  const rollingFrames = useRef(new FrameTimeBuffer(DIAGNOSTIC_ROLLING_CAPACITY));
+  const sampledFrames = useRef(new FrameTimeBuffer(DIAGNOSTIC_SAMPLE_CAPACITY));
+  const lastReportAt = useRef(0);
   const contextLosses = useRef(0);
+  const framebufferSize = useRef(new THREE.Vector2());
+  const activeSample = useRef<{ session: DiagnosticSampleSession; startedAt: number } | null>(null);
+  const completedSampleId = useRef<number | null>(null);
 
-  useEffect(() => {
-    if (!enabled) return;
-    const canvas = gl.domElement;
-    const lost = () => { contextLosses.current += 1; };
-    canvas.addEventListener('webglcontextlost', lost);
-    return () => canvas.removeEventListener('webglcontextlost', lost);
-  }, [enabled, gl]);
-
-  useFrame((state, delta) => {
-    if (!enabled) return;
-    const frameMs = Math.min(1_000, delta * 1_000);
-    samples.current.push(frameMs);
-    if (samples.current.length > 240) samples.current.shift();
-    const now = performance.now();
-    if (now - lastReport.current < 1_000 || samples.current.length < 10) return;
-    lastReport.current = now;
-    const summary = summarizeFrameTimes(samples.current);
+  const collectMetrics = (frames: readonly number[]): PerformanceMetrics => {
+    const summary = summarizeDiagnosticFrames(frames);
+    gl.getDrawingBufferSize(framebufferSize.current);
     const heap = (performance as Performance & { memory?: { usedJSHeapSize?: number } }).memory?.usedJSHeapSize;
     const interactive = performance.getEntriesByName('christmas-tree:time-to-interactive').at(-1) as PerformanceMeasure | undefined;
-    onMetrics({
+    return {
       ...summary,
       drawCalls: gl.info.render.calls,
       triangles: gl.info.render.triangles,
       textures: gl.info.memory.textures,
       geometries: gl.info.memory.geometries,
       dpr: gl.getPixelRatio(),
-      width: Math.round(size.width * gl.getPixelRatio()),
-      height: Math.round(size.height * gl.getPixelRatio()),
-      timeToInteractiveMs: interactive?.duration ?? null,
+      framebufferWidth: Math.round(framebufferSize.current.x),
+      framebufferHeight: Math.round(framebufferSize.current.y),
+      viewportWidth: Math.round(size.width),
+      viewportHeight: Math.round(size.height),
+      devicePixelRatio: window.devicePixelRatio,
+      hardwareConcurrency: Number.isFinite(navigator.hardwareConcurrency) ? navigator.hardwareConcurrency : null,
       deviceMemoryGb: (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? null,
       jsHeapMb: typeof heap === 'number' ? heap / 1024 / 1024 : null,
+      timeToInteractiveMs: interactive?.duration ?? null,
       contextLosses: contextLosses.current,
+      rendererInfoAutoReset: gl.info.autoReset,
+      gpuTimeMs: null,
+      cpuFrameTimeMs: null,
+    };
+  };
+
+  const finishSample = (now: number) => {
+    const active = activeSample.current;
+    if (!active || completedSampleId.current === active.session.id || sampledFrames.current.length === 0) return;
+    completedSampleId.current = active.session.id;
+    const measuredDurationMs = Math.max(0, now - active.startedAt);
+    const metrics = collectMetrics(sampledFrames.current.values());
+    const completedAt = new Date().toISOString();
+    const browser = getLimitedBrowserIdentity(navigator as Navigator & {
+      userAgentData?: { brands?: ReadonlyArray<{ brand: string; version: string }>; platform?: string };
     });
+    onSampleComplete({
+      session: active.session,
+      completedAt,
+      measuredDurationMs,
+      metrics,
+      report: createDiagnosticReport({
+        capturedAt: completedAt,
+        scenario: active.session.scenario,
+        quality,
+        measuredDurationMs,
+        metrics,
+        browser,
+      }),
+    });
+    activeSample.current = null;
+  };
+
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const lost = () => { contextLosses.current += 1; };
+    canvas.addEventListener('webglcontextlost', lost);
+    return () => canvas.removeEventListener('webglcontextlost', lost);
+  }, [gl]);
+
+  useEffect(() => {
+    if (sample?.active && activeSample.current?.session.id !== sample.id) {
+      sampledFrames.current.clear();
+      completedSampleId.current = null;
+      activeSample.current = { session: sample, startedAt: performance.now() };
+      return;
+    }
+    if (sample && !sample.active && activeSample.current?.session.id === sample.id) {
+      finishSample(performance.now());
+    }
+  }, [sample]);
+
+  useFrame((_, delta) => {
+    const frameMs = Math.min(1_000, delta * 1_000);
+    rollingFrames.current.push(frameMs);
+    if (activeSample.current) sampledFrames.current.push(frameMs);
+
+    const now = performance.now();
+    if (activeSample.current && now - activeSample.current.startedAt >= activeSample.current.session.durationMs) {
+      finishSample(now);
+    }
+    if (now - lastReportAt.current < 1_000 || rollingFrames.current.length < 10) return;
+    lastReportAt.current = now;
+    const metrics = collectMetrics(rollingFrames.current.values());
+    onMetrics(metrics);
   });
 
   return null;
 };
 
-const metric = (value: number, digits = 1) => value.toFixed(digits);
-
 export const PerformanceDiagnosticsPanel: React.FC<{
   metrics: PerformanceMetrics | null;
-  settings: DiagnosticSettings;
   activeQuality: PerformanceQuality;
-  onChange: (settings: DiagnosticSettings) => void;
-}> = ({ metrics, settings, activeQuality, onChange }) => {
-  const toggle = (key: keyof Pick<DiagnosticSettings, 'effects' | 'dynamicLights' | 'automaticOrnaments' | 'giftsAndPhotos' | 'animations' | 'reducedDpr'>) => (
-    onChange({ ...settings, [key]: !settings[key] })
-  );
-  const copy = () => {
-    if (!metrics) return;
-    void navigator.clipboard?.writeText(JSON.stringify({ quality: activeQuality, settings, metrics }, null, 2));
+  sample: DiagnosticSampleSession | null;
+  result: DiagnosticSampleResult | null;
+  onStartSample: (scenario: DiagnosticScenario) => void;
+  onStopSample: () => void;
+}> = ({ metrics, activeQuality, sample, result, onStartSample, onStopSample }) => {
+  const [expanded, setExpanded] = useState(false);
+  const [scenario, setScenario] = useState<DiagnosticScenario>('stationary');
+  const [copyStatus, setCopyStatus] = useState('');
+  const reportRef = useRef<HTMLTextAreaElement>(null);
+  const active = sample?.active === true;
+
+  const copy = async () => {
+    if (!result) return;
+    const copied = await copyDiagnosticText(result.report, navigator.clipboard);
+    setCopyStatus(copied ? 'Diagnóstico copiado.' : 'Selecione o texto abaixo e copie manualmente.');
+    if (!copied) reportRef.current?.select();
+  };
+
+  const buttonStyle: React.CSSProperties = {
+    minHeight: 44,
+    borderRadius: 9,
+    border: '1px solid rgba(255,241,161,.32)',
+    background: 'rgba(255,255,255,.05)',
+    color: '#fff1a1',
+    padding: '7px 9px',
   };
 
   return (
-    <aside style={{ position: 'fixed', zIndex: 140, top: 8, left: 8, width: 'min(92vw, 360px)', maxHeight: 'calc(100dvh - 16px)', overflow: 'auto', border: '1px solid rgba(255,241,161,.35)', borderRadius: 12, background: 'rgba(2,10,8,.94)', color: '#fff', padding: 10, font: '12px/1.35 ui-monospace, monospace', pointerEvents: 'auto' }}>
-      <strong style={{ color: '#fff1a1' }}>Diagnóstico 3D — DEV</strong>
-      <div style={{ marginTop: 6 }}>
-        perfil: <b>{activeQuality}</b> · FPS {metrics ? metric(metrics.averageFps) : '—'} · mínimo {metrics ? metric(metrics.minimumFps) : '—'}<br />
-        frame {metrics ? metric(metrics.averageFrameMs) : '—'} ms · p95 {metrics ? metric(metrics.p95FrameMs) : '—'} · p99 {metrics ? metric(metrics.p99FrameMs) : '—'}<br />
-        calls {metrics?.drawCalls ?? '—'} · triângulos {metrics?.triangles.toLocaleString('pt-BR') ?? '—'}<br />
-        geometrias {metrics?.geometries ?? '—'} · texturas {metrics?.textures ?? '—'} · DPR {metrics ? metric(metrics.dpr, 2) : '—'}<br />
-        canvas {metrics ? `${metrics.width}×${metrics.height}` : '—'} · TTI {metrics?.timeToInteractiveMs != null ? `${metric(metrics.timeToInteractiveMs, 0)} ms` : '—'}<br />
-        memória dispositivo {metrics?.deviceMemoryGb != null ? `${metrics.deviceMemoryGb} GB` : 'n/d'} · heap {metrics?.jsHeapMb != null ? `${metric(metrics.jsHeapMb)} MB` : 'n/d'} · context loss {metrics?.contextLosses ?? 0}
-      </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 8 }}>
-        {(['auto', 'high', 'balanced', 'economy'] as const).map((quality) => <button key={quality} type="button" onClick={() => onChange({ ...settings, quality })} style={{ padding: '5px 7px', borderRadius: 7, border: '1px solid #fff1a155', color: settings.quality === quality ? '#07120d' : '#fff1a1', background: settings.quality === quality ? '#fff1a1' : 'transparent' }}>{quality}</button>)}
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, marginTop: 7 }}>
-        <button type="button" onClick={() => toggle('effects')}>efeitos: {settings.effects ? 'on' : 'off'}</button>
-        <button type="button" onClick={() => toggle('dynamicLights')}>luzes: {settings.dynamicLights ? 'on' : 'off'}</button>
-        <button type="button" onClick={() => toggle('automaticOrnaments')}>automáticos: {settings.automaticOrnaments ? 'on' : 'off'}</button>
-        <button type="button" onClick={() => toggle('giftsAndPhotos')}>fotos/presentes: {settings.giftsAndPhotos ? 'on' : 'off'}</button>
-        <button type="button" onClick={() => toggle('animations')}>animações: {settings.animations ? 'on' : 'off'}</button>
-        <button type="button" onClick={() => toggle('reducedDpr')}>DPR reduzido: {settings.reducedDpr ? 'on' : 'off'}</button>
-      </div>
-      <button type="button" onClick={copy} disabled={!metrics} style={{ width: '100%', marginTop: 7, padding: 6 }}>Copiar métricas</button>
+    <aside aria-label="Diagnóstico de desempenho WebGL" style={{ position: 'fixed', zIndex: 140, top: 'max(8px, env(safe-area-inset-top))', right: 'max(8px, env(safe-area-inset-right))', width: expanded ? 'min(92vw, 340px)' : 'min(78vw, 230px)', maxHeight: 'calc(100dvh - 16px - env(safe-area-inset-top))', overflow: 'auto', border: '1px solid rgba(255,241,161,.35)', borderRadius: 14, background: 'rgba(2,10,8,.93)', color: '#fff', padding: 10, font: '12px/1.4 ui-monospace, monospace', pointerEvents: 'auto', boxShadow: '0 10px 32px rgba(0,0,0,.4)' }}>
+      <button type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} style={{ width: '100%', minHeight: 44, border: 0, background: 'transparent', color: '#fff', padding: 0, textAlign: 'left' }}>
+        <strong style={{ color: '#fff1a1' }}>WebGL · {activeQuality}</strong>
+        <span style={{ display: 'block', marginTop: 3 }}>
+          FPS {metrics ? metric(metrics.smoothedFps) : '—'} · P95 {metrics ? metric(metrics.p95FrameMs) : '—'} ms<br />
+          calls {metrics?.drawCalls ?? '—'} · tri {metrics?.triangles.toLocaleString('pt-BR') ?? '—'} · DPR {metrics ? metric(metrics.dpr, 2) : '—'}
+        </span>
+        <span style={{ display: 'block', marginTop: 3, color: '#fff9' }}>{expanded ? 'Recolher detalhes' : 'Expandir detalhes'}</span>
+      </button>
+
+      {expanded && <div style={{ borderTop: '1px solid rgba(255,255,255,.1)', marginTop: 7, paddingTop: 8 }}>
+        <div>
+          FPS médio {metrics ? metric(metrics.averageFps) : '—'} · 1% low {metrics ? metric(metrics.onePercentLowFps) : '—'}<br />
+          frame médio {metrics ? metric(metrics.averageFrameMs, 2) : '—'} ms · P99 {metrics ? metric(metrics.p99FrameMs, 2) : '—'} ms<br />
+          geometrias {metrics?.geometries ?? '—'} · texturas {metrics?.textures ?? '—'}<br />
+          framebuffer {metrics ? `${metrics.framebufferWidth}×${metrics.framebufferHeight}` : '—'}<br />
+          viewport {metrics ? `${metrics.viewportWidth}×${metrics.viewportHeight}` : '—'} · device DPR {metrics ? metric(metrics.devicePixelRatio, 2) : '—'}<br />
+          CPU lógico {metrics?.hardwareConcurrency ?? 'n/d'} · memória {metrics?.deviceMemoryGb != null ? `${metrics.deviceMemoryGb} GB` : 'n/d'}<br />
+          GPU time: indisponível · frame exportado: não medido
+        </div>
+
+        <label style={{ display: 'block', marginTop: 9 }}>
+          Cenário
+          <select value={scenario} disabled={active} onChange={(event) => setScenario(event.target.value as DiagnosticScenario)} style={{ ...buttonStyle, display: 'block', width: '100%', marginTop: 4, background: '#07120d' }}>
+            {DIAGNOSTIC_SCENARIOS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+        {active
+          ? <button type="button" onClick={onStopSample} style={{ ...buttonStyle, width: '100%', marginTop: 7 }}>Finalizar amostra agora</button>
+          : <button type="button" onClick={() => onStartSample(scenario)} style={{ ...buttonStyle, width: '100%', marginTop: 7 }}>Iniciar amostra de {DIAGNOSTIC_SAMPLE_DURATION_MS / 1_000}s</button>}
+        {active && <p role="status" style={{ margin: '6px 0 0', color: '#bfffd5' }}>Amostrando sem alterar câmera ou qualidade…</p>}
+
+        {result && <div style={{ marginTop: 9 }}>
+          <button type="button" onClick={copy} style={{ ...buttonStyle, width: '100%' }}>Copiar diagnóstico</button>
+          {copyStatus && <p role="status" style={{ margin: '5px 0', color: '#fff9' }}>{copyStatus}</p>}
+          <textarea ref={reportRef} readOnly value={result.report} aria-label="Relatório de diagnóstico para cópia manual" onFocus={(event) => event.currentTarget.select()} style={{ width: '100%', minHeight: 110, resize: 'vertical', borderRadius: 8, border: '1px solid rgba(255,255,255,.15)', background: '#020806', color: '#dfeee5', padding: 7, font: '10px/1.35 ui-monospace, monospace' }} />
+        </div>}
+      </div>}
     </aside>
   );
 };

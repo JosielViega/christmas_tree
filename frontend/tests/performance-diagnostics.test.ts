@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import {
+  copyDiagnosticText,
+  createDiagnosticReport,
+  FrameTimeBuffer,
+  getLimitedBrowserIdentity,
+  isPerformanceDiagnosticsEnabled,
+  summarizeDiagnosticFrames,
+} from '../utils/performanceDiagnostics.ts';
+import type { PerformanceMetrics } from '../utils/performanceDiagnostics.ts';
+
+const metrics: PerformanceMetrics = {
+  averageFps: 50,
+  smoothedFps: 55,
+  onePercentLowFps: 25,
+  averageFrameMs: 20,
+  p95FrameMs: 30,
+  p99FrameMs: 40,
+  drawCalls: 42,
+  triangles: 123_456,
+  textures: 8,
+  geometries: 12,
+  dpr: 1.5,
+  framebufferWidth: 585,
+  framebufferHeight: 1_266,
+  viewportWidth: 390,
+  viewportHeight: 844,
+  devicePixelRatio: 2.625,
+  hardwareConcurrency: 8,
+  deviceMemoryGb: 8,
+  jsHeapMb: null,
+  timeToInteractiveMs: null,
+  contextLosses: 0,
+  rendererInfoAutoReset: true,
+  gpuTimeMs: null,
+  cpuFrameTimeMs: null,
+};
+
+test('diagnostics require the explicit perf=1 query parameter', () => {
+  assert.equal(isPerformanceDiagnosticsEnabled('?perf=1'), true);
+  assert.equal(isPerformanceDiagnosticsEnabled('?tree=public&perf=1'), true);
+  assert.equal(isPerformanceDiagnosticsEnabled(''), false);
+  assert.equal(isPerformanceDiagnosticsEnabled('?perf=0'), false);
+  assert.equal(isPerformanceDiagnosticsEnabled('?performance=1'), false);
+});
+
+test('fixed frame buffer stays bounded and preserves chronological values', () => {
+  const buffer = new FrameTimeBuffer(3);
+  buffer.push(10);
+  buffer.push(20);
+  buffer.push(Number.NaN);
+  buffer.push(30);
+  buffer.push(40);
+  assert.equal(buffer.length, 3);
+  assert.equal(buffer.capacity, 3);
+  assert.deepEqual(buffer.values(), [20, 30, 40]);
+  buffer.clear();
+  assert.deepEqual(buffer.values(), []);
+});
+
+test('diagnostic summary distinguishes smoothed FPS and 1 percent low', () => {
+  const frames = [100, ...Array(60).fill(20)];
+  const summary = summarizeDiagnosticFrames(frames);
+  assert.ok(summary.averageFps < 50);
+  assert.equal(summary.smoothedFps, 50);
+  assert.equal(summary.p99FrameMs, 100);
+  assert.equal(summary.onePercentLowFps, 10);
+});
+
+test('copied report is structured and excludes private application data', () => {
+  const report = createDiagnosticReport({
+    capturedAt: '2026-12-02T12:00:00.000Z',
+    scenario: 'zoomed-out',
+    quality: 'balanced',
+    measuredDurationMs: 20_000,
+    metrics,
+    browser: 'Chrome 140 / Android',
+  });
+  assert.match(report, /cenário: C — Zoom afastado/);
+  assert.match(report, /fps_1%_low: 25\.0/);
+  assert.match(report, /tempo_gpu_ms: indisponível/);
+  assert.match(report, /framebuffer: 585x1266/);
+  assert.doesNotMatch(report, /cookie|csrf|token|recovery|owner|message|payment|https?:\/\//i);
+});
+
+test('limited browser identity never copies the complete user agent', () => {
+  const identity = getLimitedBrowserIdentity({
+    userAgent: 'Mozilla/5.0 (Linux; Android 14; SecretDeviceBuild) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36',
+    platform: 'Linux armv8l',
+  });
+  assert.equal(identity, 'Chrome 140 / Android');
+  assert.doesNotMatch(identity, /SecretDeviceBuild|Mozilla|AppleWebKit/);
+});
+
+test('clipboard failure remains recoverable through manual report selection', async () => {
+  let copied = '';
+  assert.equal(await copyDiagnosticText('report', { writeText: async (value) => { copied = value; } }), true);
+  assert.equal(copied, 'report');
+  assert.equal(await copyDiagnosticText('report'), false);
+  assert.equal(await copyDiagnosticText('report', { writeText: async () => { throw new Error('blocked'); } }), false);
+});
+
+test('panel is mobile-safe, low-frequency and cannot alter scene quality', () => {
+  const scene = readFileSync(new URL('../components/Scene.tsx', import.meta.url), 'utf8');
+  const panel = readFileSync(new URL('../components/PerformanceDiagnostics.tsx', import.meta.url), 'utf8');
+  assert.match(scene, /isPerformanceDiagnosticsEnabled\(window\.location\.search\)/);
+  assert.match(scene, /diagnosticsEnabled && <PerformanceProbe/);
+  assert.doesNotMatch(scene, /import\.meta\.env\.DEV.*perf/);
+  assert.doesNotMatch(panel, /DiagnosticSettings|reducedDpr|dynamicLights|automaticOrnaments|giftsAndPhotos/);
+  assert.match(panel, /safe-area-inset-top/);
+  assert.match(panel, /maxHeight: 'calc\(100dvh/);
+  assert.match(panel, /now - lastReportAt\.current < 1_000/);
+  assert.doesNotMatch(panel, /setInterval|setTimeout|console\.log/);
+});

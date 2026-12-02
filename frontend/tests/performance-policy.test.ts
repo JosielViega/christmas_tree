@@ -137,13 +137,15 @@ test('frame summaries report averages and slow-frame percentiles without inventi
   assert.deepEqual(summarizeFrameTimes([]), { averageFps: 0, minimumFps: 0, averageFrameMs: 0, p50FrameMs: 0, p95FrameMs: 0, p99FrameMs: 0 });
 });
 
-test('diagnostics remain explicitly activated and development-only', () => {
+test('diagnostics remain explicitly activated, read-only and locally sampled', () => {
   const scene = readFileSync(new URL('../components/Scene.tsx', import.meta.url), 'utf8');
   const diagnostics = readFileSync(new URL('../components/PerformanceDiagnostics.tsx', import.meta.url), 'utf8');
-  assert.match(scene, /import\.meta\.env\.DEV.*get\('perf'\) === '1'/);
-  assert.match(scene, /PerformanceProbe enabled=\{diagnosticsEnabled\}/);
+  assert.match(scene, /isPerformanceDiagnosticsEnabled\(window\.location\.search\)/);
+  assert.match(scene, /diagnosticsEnabled && <PerformanceProbe/);
   assert.match(diagnostics, /drawCalls/);
   assert.match(diagnostics, /p95FrameMs/);
+  assert.match(diagnostics, /gpuTimeMs: null/);
+  assert.doesNotMatch(diagnostics, /DiagnosticSettings|reducedDpr|dynamicLights|giftsAndPhotos/);
   assert.doesNotMatch(diagnostics, /cookie|csrf|recovery|message/i);
 });
 
