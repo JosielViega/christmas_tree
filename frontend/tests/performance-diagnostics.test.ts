@@ -120,17 +120,27 @@ test('isolation presets remove only the declared render groups and restore the f
     premiumBenchmarkMode: 'emissive-lighting',
   });
   assert.equal(getDiagnosticIsolationVisibility('candidate-lambert-front-side').leafBenchmarkMode, 'lambert-front-side');
+  assert.equal(getDiagnosticIsolationVisibility('candidate-lambert-emissive').leafBenchmarkMode, 'lambert-emissive');
+  assert.equal(getDiagnosticIsolationVisibility('candidate-lambert-color').leafBenchmarkMode, 'lambert-color');
+  assert.deepEqual(getDiagnosticIsolationVisibility('candidate-calibrated-combined'), {
+    ...complete,
+    leafBenchmarkMode: 'lambert-emissive',
+    premiumBenchmarkMode: 'emissive-lighting',
+  });
   assert.deepEqual(getDiagnosticIsolationVisibility('full'), complete);
 });
 
-test('candidate presets expose the requested A through E comparison order', () => {
-  const labels = DIAGNOSTIC_ISOLATIONS.slice(0, 5).map((item) => item.label);
+test('candidate presets expose the requested A through H comparison order', () => {
+  const labels = DIAGNOSTIC_ISOLATIONS.slice(0, 8).map((item) => item.label);
   assert.deepEqual(labels, [
     'A — Original (cena completa)',
     'B — Lambert',
     'C — Premium sem PointLight',
     'D — Lambert + Premium otimizado',
     'E — Lambert + FrontSide',
+    'F — Lambert + preenchimento emissivo',
+    'G — Lambert + resposta de cor ajustada',
+    'H — Lambert calibrado + Premium otimizado',
   ]);
 });
 
@@ -163,13 +173,33 @@ test('foliage variants isolate one material property while leaving production de
   const tree = readFileSync(new URL('../components/TreeMesh.tsx', import.meta.url), 'utf8');
   assert.match(tree, /benchmarkMode = 'original'/);
   assert.match(tree, /benchmarkMode === 'unlit-textured'.*meshBasicMaterial/s);
-  assert.match(tree, /benchmarkMode === 'lambert'.*meshLambertMaterial/s);
+  assert.match(tree, /isLambertBenchmark = \['lambert', 'lambert-front-side', 'lambert-emissive', 'lambert-color'\]\.includes\(benchmarkMode\)/);
+  assert.match(tree, /isLambertBenchmark && <meshLambertMaterial/);
   assert.match(tree, /benchmarkMode === 'no-texture' \? null : leafTexture/);
   assert.match(tree, /benchmarkMode === 'front-side'.*THREE\.FrontSide/s);
   assert.match(tree, /depthWrite=\{benchmarkMode !== 'no-depth-write'\}/);
   assert.match(tree, /meshStandardMaterial key=\{benchmarkMode\}/);
   assert.match(tree, /benchmarkMode === 'lambert-front-side'.*THREE\.FrontSide/s);
+  assert.match(tree, /benchmarkMode === 'lambert-emissive' \? leafMaterial\.emissive : '#000000'/);
+  assert.match(tree, /benchmarkMode === 'lambert-emissive' \? leafMaterial\.emissiveIntensity : 0/);
+  assert.match(tree, /benchmarkMode === 'lambert-color' \? LAMBERT_COLOR_RESPONSE : '#ffffff'/);
+  assert.match(tree, /LAMBERT_COLOR_RESPONSE = new THREE\.Color\(\)\.setRGB\(1\.06, 1\.12, 1\.06\)/);
   assert.doesNotMatch(tree, /alphaTest|alphaToCoverage|transparent=\{true\}/);
+});
+
+test('calibrated foliage remains diagnostic-only and high quality stays on the original material', () => {
+  const scene = readFileSync(new URL('../components/Scene.tsx', import.meta.url), 'utf8');
+  const tree = readFileSync(new URL('../components/TreeMesh.tsx', import.meta.url), 'utf8');
+  const diagnostics = readFileSync(new URL('../utils/performanceDiagnostics.ts', import.meta.url), 'utf8');
+  const full = getDiagnosticIsolationVisibility('full');
+  assert.match(scene, /diagnosticsEnabled && activeQuality !== 'high' \? diagnosticIsolation : 'full'/);
+  assert.match(scene, /isPerformanceDiagnosticsEnabled\(window\.location\.search\)/);
+  assert.match(tree, /benchmarkMode = 'original'/);
+  assert.match(diagnostics, /candidate-lambert-emissive/);
+  assert.match(diagnostics, /candidate-lambert-color/);
+  assert.match(diagnostics, /candidate-calibrated-combined/);
+  assert.equal(full.leafBenchmarkMode, 'original');
+  assert.equal(full.premiumBenchmarkMode, 'full');
 });
 
 test('diagnostic counters aggregate every render pass and restore renderer info behavior', () => {

@@ -13,6 +13,10 @@ const memoryCenters = Array.from({ length: 6 }, (_, index) => {
   return new THREE.Vector3(slot.position[0], slot.position[1] - 1.25, slot.position[2]);
 });
 
+// Diagnostic-only multiplier: slightly lifts the instance colors without changing
+// texture, geometry, lights or the production material. Values are linear RGB.
+const LAMBERT_COLOR_RESPONSE = new THREE.Color().setRGB(1.06, 1.12, 1.06);
+
 const seededRandom = (seed: number) => () => {
   seed |= 0;
   seed = seed + 0x6D2B79F5 | 0;
@@ -141,6 +145,7 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
   }, [leafDetail]);
   useEffect(() => () => leafGeometry.dispose(), [leafGeometry]);
   const leafMaterial = getLeafMaterialProfile(leafDetail);
+  const isLambertBenchmark = ['lambert', 'lambert-front-side', 'lambert-emissive', 'lambert-color'].includes(benchmarkMode);
 
   // Generate particles for the tree body
   const { innerParticles, outerParticles } = useMemo(() => {
@@ -359,8 +364,15 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
       <instancedMesh ref={outerMeshRef} args={[leafGeometry, undefined, outerParticles.length]}>
         {benchmarkMode === 'opaque' && <meshBasicMaterial key={benchmarkMode} color="#2d7f43" side={THREE.FrontSide} />}
         {benchmarkMode === 'unlit-textured' && <meshBasicMaterial key={benchmarkMode} map={leafTexture} side={leafDetail === 'full' ? THREE.FrontSide : THREE.DoubleSide} />}
-        {(benchmarkMode === 'lambert' || benchmarkMode === 'lambert-front-side') && <meshLambertMaterial key={benchmarkMode} map={leafTexture} side={benchmarkMode === 'lambert-front-side' || leafDetail === 'full' ? THREE.FrontSide : THREE.DoubleSide} />}
-        {!['opaque', 'unlit-textured', 'lambert', 'lambert-front-side'].includes(benchmarkMode) && <meshStandardMaterial key={benchmarkMode}
+        {isLambertBenchmark && <meshLambertMaterial
+          key={benchmarkMode}
+          map={leafTexture}
+          color={benchmarkMode === 'lambert-color' ? LAMBERT_COLOR_RESPONSE : '#ffffff'}
+          emissive={benchmarkMode === 'lambert-emissive' ? leafMaterial.emissive : '#000000'}
+          emissiveIntensity={benchmarkMode === 'lambert-emissive' ? leafMaterial.emissiveIntensity : 0}
+          side={benchmarkMode === 'lambert-front-side' || leafDetail === 'full' ? THREE.FrontSide : THREE.DoubleSide}
+        />}
+        {!['opaque', 'unlit-textured', 'lambert', 'lambert-front-side', 'lambert-emissive', 'lambert-color'].includes(benchmarkMode) && <meshStandardMaterial key={benchmarkMode}
               map={benchmarkMode === 'no-texture' ? null : leafTexture}
               roughness={leafMaterial.roughness}
               metalness={leafMaterial.metalness}

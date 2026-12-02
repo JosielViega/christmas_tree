@@ -21,6 +21,9 @@ export const DIAGNOSTIC_ISOLATIONS = [
   { value: 'candidate-premium-emissive', label: 'C — Premium sem PointLight', implementation: 'Candidata: remove a luz pontual individual e preserva a percepção luminosa com emissividade nas fitas.' },
   { value: 'candidate-combined', label: 'D — Lambert + Premium otimizado', implementation: 'Candidata combinada identificada: folhagem Lambert e presentes com fitas emissivas sem PointLight.' },
   { value: 'candidate-lambert-front-side', label: 'E — Lambert + FrontSide', implementation: 'Experimento adicional: Lambert com culling frontal; não é uma promoção permanente.' },
+  { value: 'candidate-lambert-emissive', label: 'F — Lambert + preenchimento emissivo', implementation: 'Calibração visual: preserva Lambert e aplica somente o preenchimento emissivo já usado pelo material Standard do perfil ativo.' },
+  { value: 'candidate-lambert-color', label: 'G — Lambert + resposta de cor ajustada', implementation: 'Calibração visual: preserva Lambert sem emissão e aplica somente um multiplicador RGB discreto ao material.' },
+  { value: 'candidate-calibrated-combined', label: 'H — Lambert calibrado + Premium otimizado', implementation: 'Combina o preenchimento emissivo de F com as fitas premium emissivas sem PointLight; não altera os demais efeitos.' },
   { value: 'no-stars', label: 'Sem céu estrelado', implementation: 'Desmonta Stars; renderização e atualização são suspensas.' },
   { value: 'no-ambient', label: 'Sem partículas/ambiente', implementation: 'Desmonta neve, trenó, estrela cadente e Sparkles; renderização e useFrame são suspensos.' },
   { value: 'no-premium-gifts', label: 'Sem presentes premium', implementation: 'Desmonta somente presentes publicados; caixas decorativas permanecem.' },
@@ -43,7 +46,7 @@ export const DIAGNOSTIC_ISOLATIONS = [
 ] as const;
 
 export type DiagnosticIsolation = (typeof DIAGNOSTIC_ISOLATIONS)[number]['value'];
-export type LeafBenchmarkMode = 'original' | 'opaque' | 'unlit-textured' | 'lambert' | 'lambert-front-side' | 'no-texture' | 'front-side' | 'no-depth-write';
+export type LeafBenchmarkMode = 'original' | 'opaque' | 'unlit-textured' | 'lambert' | 'lambert-front-side' | 'lambert-emissive' | 'lambert-color' | 'no-texture' | 'front-side' | 'no-depth-write';
 export type PremiumBenchmarkMode = 'full' | 'box-only' | 'no-effects' | 'no-light' | 'emissive-lighting' | 'no-ground-glow' | 'no-halo' | 'no-magic';
 
 export interface DiagnosticIsolationVisibility {
@@ -77,6 +80,9 @@ export const getDiagnosticIsolationVisibility = (isolation: DiagnosticIsolation)
   if (isolation === 'candidate-premium-emissive') return { ...full, premiumBenchmarkMode: 'emissive-lighting' };
   if (isolation === 'candidate-combined') return { ...full, leafBenchmarkMode: 'lambert', premiumBenchmarkMode: 'emissive-lighting' };
   if (isolation === 'candidate-lambert-front-side') return { ...full, leafBenchmarkMode: 'lambert-front-side' };
+  if (isolation === 'candidate-lambert-emissive') return { ...full, leafBenchmarkMode: 'lambert-emissive' };
+  if (isolation === 'candidate-lambert-color') return { ...full, leafBenchmarkMode: 'lambert-color' };
+  if (isolation === 'candidate-calibrated-combined') return { ...full, leafBenchmarkMode: 'lambert-emissive', premiumBenchmarkMode: 'emissive-lighting' };
   if (isolation === 'no-ambient') return { ...full, ambientEffects: false };
   if (isolation === 'no-premium-gifts') return { ...full, premiumGifts: false };
   if (isolation === 'premium-box-only') return { ...full, premiumBenchmarkMode: 'box-only' };
