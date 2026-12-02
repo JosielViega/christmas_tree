@@ -16,7 +16,11 @@ export const DIAGNOSTIC_SCENARIOS = [
 export type DiagnosticScenario = (typeof DIAGNOSTIC_SCENARIOS)[number]['value'];
 
 export const DIAGNOSTIC_ISOLATIONS = [
-  { value: 'full', label: 'Cena completa (referência)', implementation: 'Cena normal; nenhum grupo é removido.' },
+  { value: 'full', label: 'A — Original (cena completa)', implementation: 'Cena normal; nenhum grupo é removido.' },
+  { value: 'candidate-lambert', label: 'B — Lambert', implementation: 'Candidata: troca somente a folhagem externa por Lambert, preservando textura, geometria, faces e profundidade.' },
+  { value: 'candidate-premium-emissive', label: 'C — Premium sem PointLight', implementation: 'Candidata: remove a luz pontual individual e preserva a percepção luminosa com emissividade nas fitas.' },
+  { value: 'candidate-combined', label: 'D — Lambert + Premium otimizado', implementation: 'Candidata combinada identificada: folhagem Lambert e presentes com fitas emissivas sem PointLight.' },
+  { value: 'candidate-lambert-front-side', label: 'E — Lambert + FrontSide', implementation: 'Experimento adicional: Lambert com culling frontal; não é uma promoção permanente.' },
   { value: 'no-stars', label: 'Sem céu estrelado', implementation: 'Desmonta Stars; renderização e atualização são suspensas.' },
   { value: 'no-ambient', label: 'Sem partículas/ambiente', implementation: 'Desmonta neve, trenó, estrela cadente e Sparkles; renderização e useFrame são suspensos.' },
   { value: 'no-premium-gifts', label: 'Sem presentes premium', implementation: 'Desmonta somente presentes publicados; caixas decorativas permanecem.' },
@@ -39,8 +43,8 @@ export const DIAGNOSTIC_ISOLATIONS = [
 ] as const;
 
 export type DiagnosticIsolation = (typeof DIAGNOSTIC_ISOLATIONS)[number]['value'];
-export type LeafBenchmarkMode = 'original' | 'opaque' | 'unlit-textured' | 'lambert' | 'no-texture' | 'front-side' | 'no-depth-write';
-export type PremiumBenchmarkMode = 'full' | 'box-only' | 'no-effects' | 'no-light' | 'no-ground-glow' | 'no-halo' | 'no-magic';
+export type LeafBenchmarkMode = 'original' | 'opaque' | 'unlit-textured' | 'lambert' | 'lambert-front-side' | 'no-texture' | 'front-side' | 'no-depth-write';
+export type PremiumBenchmarkMode = 'full' | 'box-only' | 'no-effects' | 'no-light' | 'emissive-lighting' | 'no-ground-glow' | 'no-halo' | 'no-magic';
 
 export interface DiagnosticIsolationVisibility {
   stars: boolean;
@@ -69,6 +73,10 @@ export const getDiagnosticIsolationVisibility = (isolation: DiagnosticIsolation)
     premiumBenchmarkMode: 'full',
   };
   if (isolation === 'no-stars') return { ...full, stars: false };
+  if (isolation === 'candidate-lambert') return { ...full, leafBenchmarkMode: 'lambert' };
+  if (isolation === 'candidate-premium-emissive') return { ...full, premiumBenchmarkMode: 'emissive-lighting' };
+  if (isolation === 'candidate-combined') return { ...full, leafBenchmarkMode: 'lambert', premiumBenchmarkMode: 'emissive-lighting' };
+  if (isolation === 'candidate-lambert-front-side') return { ...full, leafBenchmarkMode: 'lambert-front-side' };
   if (isolation === 'no-ambient') return { ...full, ambientEffects: false };
   if (isolation === 'no-premium-gifts') return { ...full, premiumGifts: false };
   if (isolation === 'premium-box-only') return { ...full, premiumBenchmarkMode: 'box-only' };
@@ -108,8 +116,8 @@ export interface PerformanceMetrics {
   averageFrameMs: number;
   p95FrameMs: number;
   p99FrameMs: number;
-  drawCalls: number;
-  triangles: number;
+  drawCalls: number | null;
+  triangles: number | null;
   textures: number;
   geometries: number;
   dpr: number;
@@ -256,8 +264,8 @@ export const createDiagnosticReport = ({
     `frame_médio_ms: ${decimal(metrics.averageFrameMs, 2)}`,
     `frame_p95_ms: ${decimal(metrics.p95FrameMs, 2)}`,
     `frame_p99_ms: ${decimal(metrics.p99FrameMs, 2)}`,
-    `draw_calls: ${metrics.drawCalls}`,
-    `triângulos: ${metrics.triangles}`,
+    `draw_calls: ${metrics.drawCalls ?? 'indisponível'}`,
+    `triângulos: ${metrics.triangles ?? 'indisponível'}`,
     `geometrias: ${metrics.geometries}`,
     `texturas: ${metrics.textures}`,
     `dpr_efetivo: ${decimal(metrics.dpr, 2)}`,
@@ -270,7 +278,8 @@ export const createDiagnosticReport = ({
     'tempo_gpu_ms: indisponível (sem timer query confiável)',
     'tempo_cpu_render_ms: indisponível (frame inclui CPU, GPU e agendamento do navegador)',
     'fps_vídeo_exportado: não medido',
-    `three_info_auto_reset: ${metrics.rendererInfoAutoReset}`,
+    `three_info_auto_reset_original: ${metrics.rendererInfoAutoReset}`,
+    'contadores_render: acumulados entre todos os passes do frame anterior',
   ].join('\n');
 };
 

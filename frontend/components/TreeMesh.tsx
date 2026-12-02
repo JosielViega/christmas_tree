@@ -359,8 +359,8 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
       <instancedMesh ref={outerMeshRef} args={[leafGeometry, undefined, outerParticles.length]}>
         {benchmarkMode === 'opaque' && <meshBasicMaterial key={benchmarkMode} color="#2d7f43" side={THREE.FrontSide} />}
         {benchmarkMode === 'unlit-textured' && <meshBasicMaterial key={benchmarkMode} map={leafTexture} side={leafDetail === 'full' ? THREE.FrontSide : THREE.DoubleSide} />}
-        {benchmarkMode === 'lambert' && <meshLambertMaterial key={benchmarkMode} map={leafTexture} side={leafDetail === 'full' ? THREE.FrontSide : THREE.DoubleSide} />}
-        {!['opaque', 'unlit-textured', 'lambert'].includes(benchmarkMode) && <meshStandardMaterial key={benchmarkMode}
+        {(benchmarkMode === 'lambert' || benchmarkMode === 'lambert-front-side') && <meshLambertMaterial key={benchmarkMode} map={leafTexture} side={benchmarkMode === 'lambert-front-side' || leafDetail === 'full' ? THREE.FrontSide : THREE.DoubleSide} />}
+        {!['opaque', 'unlit-textured', 'lambert', 'lambert-front-side'].includes(benchmarkMode) && <meshStandardMaterial key={benchmarkMode}
               map={benchmarkMode === 'no-texture' ? null : leafTexture}
               roughness={leafMaterial.roughness}
               metalness={leafMaterial.metalness}

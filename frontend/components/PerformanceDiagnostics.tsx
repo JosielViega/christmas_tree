@@ -42,6 +42,9 @@ export const PerformanceProbe: React.FC<{
   const framebufferSize = useRef(new THREE.Vector2());
   const activeSample = useRef<{ session: DiagnosticSampleSession; startedAt: number } | null>(null);
   const completedSampleId = useRef<number | null>(null);
+  const previousInfoAutoReset = useRef(gl.info.autoReset);
+  const hasCompletedRender = useRef(false);
+  const renderCounters = useRef<{ calls: number | null; triangles: number | null }>({ calls: null, triangles: null });
 
   const collectMetrics = (frames: readonly number[]): PerformanceMetrics => {
     const summary = summarizeDiagnosticFrames(frames);
@@ -50,8 +53,8 @@ export const PerformanceProbe: React.FC<{
     const interactive = performance.getEntriesByName('christmas-tree:time-to-interactive').at(-1) as PerformanceMeasure | undefined;
     return {
       ...summary,
-      drawCalls: gl.info.render.calls,
-      triangles: gl.info.render.triangles,
+      drawCalls: renderCounters.current.calls,
+      triangles: renderCounters.current.triangles,
       textures: gl.info.memory.textures,
       geometries: gl.info.memory.geometries,
       dpr: gl.getPixelRatio(),
@@ -65,7 +68,7 @@ export const PerformanceProbe: React.FC<{
       jsHeapMb: typeof heap === 'number' ? heap / 1024 / 1024 : null,
       timeToInteractiveMs: interactive?.duration ?? null,
       contextLosses: contextLosses.current,
-      rendererInfoAutoReset: gl.info.autoReset,
+      rendererInfoAutoReset: previousInfoAutoReset.current,
       gpuTimeMs: null,
       cpuFrameTimeMs: null,
     };
@@ -105,7 +108,20 @@ export const PerformanceProbe: React.FC<{
     activeSample.current = null;
     completedSampleId.current = null;
     lastReportAt.current = performance.now();
+    hasCompletedRender.current = false;
+    renderCounters.current = { calls: null, triangles: null };
+    gl.info.reset();
   }, [isolation]);
+
+  useEffect(() => {
+    previousInfoAutoReset.current = gl.info.autoReset;
+    gl.info.autoReset = false;
+    gl.info.reset();
+    return () => {
+      gl.info.reset();
+      gl.info.autoReset = previousInfoAutoReset.current;
+    };
+  }, [gl]);
 
   useEffect(() => {
     const canvas = gl.domElement;
@@ -127,6 +143,15 @@ export const PerformanceProbe: React.FC<{
   }, [sample]);
 
   useFrame((_, delta) => {
+    if (hasCompletedRender.current) {
+      renderCounters.current = {
+        calls: gl.info.render.calls,
+        triangles: gl.info.render.triangles,
+      };
+    }
+    gl.info.reset();
+    hasCompletedRender.current = true;
+
     const frameMs = Math.min(1_000, delta * 1_000);
     rollingFrames.current.push(frameMs);
     if (activeSample.current) sampledFrames.current.push(frameMs);
@@ -139,7 +164,7 @@ export const PerformanceProbe: React.FC<{
     lastReportAt.current = now;
     const metrics = collectMetrics(rollingFrames.current.values());
     onMetrics(metrics);
-  });
+  }, -1_000);
 
   return null;
 };
@@ -184,7 +209,7 @@ export const PerformanceDiagnosticsPanel: React.FC<{
         <strong style={{ color: '#fff1a1' }}>WebGL · {activeQuality}</strong>
         <span style={{ display: 'block', marginTop: 3 }}>
           FPS {metrics ? metric(metrics.smoothedFps) : '—'} · P95 {metrics ? metric(metrics.p95FrameMs) : '—'} ms<br />
-          calls {metrics?.drawCalls ?? '—'} · tri {metrics?.triangles.toLocaleString('pt-BR') ?? '—'} · DPR {metrics ? metric(metrics.dpr, 2) : '—'}
+          calls {metrics?.drawCalls ?? '—'} · tri {metrics?.triangles?.toLocaleString('pt-BR') ?? '—'} · DPR {metrics ? metric(metrics.dpr, 2) : '—'}
         </span>
         <span style={{ display: 'block', marginTop: 3, color: '#fff9' }}>{expanded ? 'Recolher detalhes' : 'Expandir detalhes'}</span>
       </button>

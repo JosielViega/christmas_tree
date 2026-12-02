@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   copyDiagnosticText,
   createDiagnosticReport,
+  DIAGNOSTIC_ISOLATIONS,
   FrameTimeBuffer,
   getDiagnosticIsolationVisibility,
   getLimitedBrowserIdentity,
@@ -111,7 +112,26 @@ test('isolation presets remove only the declared render groups and restore the f
   assert.equal(getDiagnosticIsolationVisibility('premium-no-ground-glow').premiumBenchmarkMode, 'no-ground-glow');
   assert.equal(getDiagnosticIsolationVisibility('premium-no-halo').premiumBenchmarkMode, 'no-halo');
   assert.equal(getDiagnosticIsolationVisibility('premium-no-magic').premiumBenchmarkMode, 'no-magic');
+  assert.equal(getDiagnosticIsolationVisibility('candidate-lambert').leafBenchmarkMode, 'lambert');
+  assert.equal(getDiagnosticIsolationVisibility('candidate-premium-emissive').premiumBenchmarkMode, 'emissive-lighting');
+  assert.deepEqual(getDiagnosticIsolationVisibility('candidate-combined'), {
+    ...complete,
+    leafBenchmarkMode: 'lambert',
+    premiumBenchmarkMode: 'emissive-lighting',
+  });
+  assert.equal(getDiagnosticIsolationVisibility('candidate-lambert-front-side').leafBenchmarkMode, 'lambert-front-side');
   assert.deepEqual(getDiagnosticIsolationVisibility('full'), complete);
+});
+
+test('candidate presets expose the requested A through E comparison order', () => {
+  const labels = DIAGNOSTIC_ISOLATIONS.slice(0, 5).map((item) => item.label);
+  assert.deepEqual(labels, [
+    'A — Original (cena completa)',
+    'B — Lambert',
+    'C — Premium sem PointLight',
+    'D — Lambert + Premium otimizado',
+    'E — Lambert + FrontSide',
+  ]);
 });
 
 test('tree-only benchmark keeps foliage and necessary lighting while removing secondary scene groups', () => {
@@ -128,7 +148,9 @@ test('tree-only benchmark keeps foliage and necessary lighting while removing se
 
 test('premium isolation can avoid private texture requests and auxiliary render effects', () => {
   const presents = readFileSync(new URL('../components/Presents.tsx', import.meta.url), 'utf8');
-  assert.match(presents, /if \(benchmarkMode === 'box-only'\) return;/);
+  assert.match(presents, /publishedTextureEnabled = benchmarkMode !== 'box-only'/);
+  assert.match(presents, /if \(!publishedTextureEnabled\)/);
+  assert.match(presents, /\[publishedTextureEnabled, gift\.texture_url\]/);
   assert.match(presents, /benchmarkMode === 'box-only'[\s\S]*PremiumGiftGeometryBenchmark/);
   assert.match(presents, /showMagic && magical && <MagicGiftEffect/);
   assert.match(presents, /showHalo && selected && <SelectionHalo/);
@@ -146,7 +168,28 @@ test('foliage variants isolate one material property while leaving production de
   assert.match(tree, /benchmarkMode === 'front-side'.*THREE\.FrontSide/s);
   assert.match(tree, /depthWrite=\{benchmarkMode !== 'no-depth-write'\}/);
   assert.match(tree, /meshStandardMaterial key=\{benchmarkMode\}/);
+  assert.match(tree, /benchmarkMode === 'lambert-front-side'.*THREE\.FrontSide/s);
   assert.doesNotMatch(tree, /alphaTest|alphaToCoverage|transparent=\{true\}/);
+});
+
+test('diagnostic counters aggregate every render pass and restore renderer info behavior', () => {
+  const probe = readFileSync(new URL('../components/PerformanceDiagnostics.tsx', import.meta.url), 'utf8');
+  assert.match(probe, /previousInfoAutoReset\.current = gl\.info\.autoReset/);
+  assert.match(probe, /gl\.info\.autoReset = false/);
+  assert.match(probe, /gl\.info\.reset\(\)/);
+  assert.match(probe, /gl\.info\.autoReset = previousInfoAutoReset\.current/);
+  assert.match(probe, /renderCounters\.current = \{[\s\S]*calls: gl\.info\.render\.calls,[\s\S]*triangles: gl\.info\.render\.triangles/);
+  assert.match(probe, /}, -1_000\);/);
+});
+
+test('optimized premium lighting removes only the per-gift light and preserves commercial effects', () => {
+  const presents = readFileSync(new URL('../components/Presents.tsx', import.meta.url), 'utf8');
+  assert.match(presents, /economicalLighting = benchmarkMode === 'emissive-lighting'/);
+  assert.match(presents, /showLight = auxiliaryEffects && benchmarkMode !== 'no-light' && !economicalLighting/);
+  assert.match(presents, /emissiveIntensity=\{magic \? 0\.52 : economicalLighting \? 0\.18 : 0\}/);
+  assert.match(presents, /showGroundGlow && <mesh/);
+  assert.match(presents, /showMagic && magical && <MagicGiftEffect/);
+  assert.match(presents, /showHalo && selected && <SelectionHalo/);
 });
 
 test('limited browser identity never copies the complete user agent', () => {

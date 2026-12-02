@@ -34,7 +34,7 @@ interface PresentProps {
 }
 
 // High fidelity ribbon material with sheen and clearcoat
-const RibbonMaterial: React.FC<{ color: string; magic?: boolean }> = ({ color, magic = false }) => {
+const RibbonMaterial: React.FC<{ color: string; magic?: boolean; economicalLighting?: boolean }> = ({ color, magic = false, economicalLighting = false }) => {
   const isMetallic = color !== COLORS.RIBBON; // If not default white, assume Gold/Metallic
 
   return (
@@ -47,8 +47,8 @@ const RibbonMaterial: React.FC<{ color: string; magic?: boolean }> = ({ color, m
       sheen={1.0}
       sheenRoughness={0.2}
       sheenColor={color}
-      emissive={magic ? '#8a6200' : '#000000'}
-      emissiveIntensity={magic ? 0.52 : 0}
+      emissive={magic ? '#8a6200' : economicalLighting ? color : '#000000'}
+      emissiveIntensity={magic ? 0.52 : economicalLighting ? 0.18 : 0}
       side={THREE.DoubleSide}
     />
   );
@@ -64,7 +64,7 @@ const useGiftTexture = (color: string, type: GiftWrappingPattern) => {
 // --- RIBBON COMPONENTS ---
 
 // A single loop of the bow
-const RibbonLoop: React.FC<{ rotation?: [number, number, number], scale?: number, color: string; magic?: boolean }> = ({ rotation = [0,0,0], scale = 1, color, magic = false }) => {
+const RibbonLoop: React.FC<{ rotation?: [number, number, number], scale?: number, color: string; magic?: boolean; economicalLighting?: boolean }> = ({ rotation = [0,0,0], scale = 1, color, magic = false, economicalLighting = false }) => {
   const curve = useMemo(() => {
     // Teardrop / Bunny ear shape for loop
     return new THREE.CatmullRomCurve3([
@@ -82,14 +82,14 @@ const RibbonLoop: React.FC<{ rotation?: [number, number, number], scale?: number
       {/* Flatten the tube in Z axis to make it look like a ribbon strip */}
       <mesh scale={[1, 1, 0.05]}>
         <tubeGeometry args={[curve, 32, 0.08, 4, true]} />
-        <RibbonMaterial color={color} magic={magic} />
+        <RibbonMaterial color={color} magic={magic} economicalLighting={economicalLighting} />
       </mesh>
     </group>
   );
 };
 
 // A draping tail
-const RibbonTail: React.FC<{ rotation?: [number, number, number], length?: number, color: string; magic?: boolean }> = ({ rotation = [0,0,0], length = 1, color, magic = false }) => {
+const RibbonTail: React.FC<{ rotation?: [number, number, number], length?: number, color: string; magic?: boolean; economicalLighting?: boolean }> = ({ rotation = [0,0,0], length = 1, color, magic = false, economicalLighting = false }) => {
     const curve = useMemo(() => {
       // S-curve for organic draping
       return new THREE.CatmullRomCurve3([
@@ -105,7 +105,7 @@ const RibbonTail: React.FC<{ rotation?: [number, number, number], length?: numbe
         <mesh scale={[1, 1, 0.03]}>
            {/* Not closed tube */}
           <tubeGeometry args={[curve, 16, 0.07, 4, false]} />
-          <RibbonMaterial color={color} magic={magic} />
+          <RibbonMaterial color={color} magic={magic} economicalLighting={economicalLighting} />
         </mesh>
       </group>
     );
@@ -116,9 +116,10 @@ interface GiftBoxModelProps {
   frontTexture?: THREE.Texture | null;
   ribbonColor: string;
   magic?: boolean;
+  economicalLighting?: boolean;
 }
 
-export const GiftBoxModel: React.FC<GiftBoxModelProps> = ({ texture, frontTexture = null, ribbonColor, magic = false }) => {
+export const GiftBoxModel: React.FC<GiftBoxModelProps> = ({ texture, frontTexture = null, ribbonColor, magic = false, economicalLighting = false }) => {
   const bodyGeometry = useMemo(() => createGiftBoxGeometry(), []);
   useEffect(() => () => bodyGeometry.dispose(), [bodyGeometry]);
 
@@ -141,22 +142,22 @@ export const GiftBoxModel: React.FC<GiftBoxModelProps> = ({ texture, frontTextur
     )}
 
     <RoundedBox args={[1.02, 1.02, 0.15]} radius={0.02} smoothness={4} position={[0, 0.5, 0]}>
-      <RibbonMaterial color={ribbonColor} magic={magic} />
+      <RibbonMaterial color={ribbonColor} magic={magic} economicalLighting={economicalLighting} />
     </RoundedBox>
 
     <RoundedBox args={[0.15, 1.02, 1.02]} radius={0.02} smoothness={4} position={[0, 0.5, 0]}>
-      <RibbonMaterial color={ribbonColor} magic={magic} />
+      <RibbonMaterial color={ribbonColor} magic={magic} economicalLighting={economicalLighting} />
     </RoundedBox>
 
     <group position={[0, 1.0, 0]}>
       <mesh position={[0, 0.05, 0]} scale={[1, 0.6, 1]}>
         <sphereGeometry args={[0.12, 16, 16]} />
-        <RibbonMaterial color={ribbonColor} magic={magic} />
+        <RibbonMaterial color={ribbonColor} magic={magic} economicalLighting={economicalLighting} />
       </mesh>
-      <RibbonLoop rotation={[0.2, 0, -0.2]} scale={1.2} color={ribbonColor} magic={magic} />
-      <RibbonLoop rotation={[0.2, Math.PI, 0.2]} scale={1.2} color={ribbonColor} magic={magic} />
-      <RibbonTail rotation={[0, -0.5, 0]} length={1.2} color={ribbonColor} magic={magic} />
-      <RibbonTail rotation={[0, Math.PI + 0.5, 0]} length={1.1} color={ribbonColor} magic={magic} />
+      <RibbonLoop rotation={[0.2, 0, -0.2]} scale={1.2} color={ribbonColor} magic={magic} economicalLighting={economicalLighting} />
+      <RibbonLoop rotation={[0.2, Math.PI, 0.2]} scale={1.2} color={ribbonColor} magic={magic} economicalLighting={economicalLighting} />
+      <RibbonTail rotation={[0, -0.5, 0]} length={1.2} color={ribbonColor} magic={magic} economicalLighting={economicalLighting} />
+      <RibbonTail rotation={[0, Math.PI + 0.5, 0]} length={1.1} color={ribbonColor} magic={magic} economicalLighting={economicalLighting} />
     </group>
   </group>;
 };
@@ -266,8 +267,12 @@ const PremiumPresent: React.FC<{ gift: PremiumGiftData; selected?: boolean; onSe
   const fallbackTexture = useGiftTexture('#0f8f54', 'checkers');
   const [publishedTexture, setPublishedTexture] = useState<THREE.Texture | null>(null);
   const transform = getPremiumGiftTransform(gift.position_index, gift.layout_version);
+  const publishedTextureEnabled = benchmarkMode !== 'box-only';
   useEffect(() => {
-    if (benchmarkMode === 'box-only') return;
+    if (!publishedTextureEnabled) {
+      setPublishedTexture(null);
+      return;
+    }
     let active = true;
     let loaded: THREE.Texture | null = null;
     new THREE.TextureLoader().load(gift.texture_url, (texture) => {
@@ -278,11 +283,12 @@ const PremiumPresent: React.FC<{ gift: PremiumGiftData; selected?: boolean; onSe
       if (active) setPublishedTexture(texture); else texture.dispose();
     }, undefined, () => { if (active) setPublishedTexture(null); });
     return () => { active = false; loaded?.dispose(); };
-  }, [benchmarkMode, gift.texture_url]);
+  }, [publishedTextureEnabled, gift.texture_url]);
   const ribbon = gift.gift_style === 'romantic' ? '#e94b68' : gift.gift_style === 'magic' ? '#9f7aea' : '#FFD700';
   const magical = isMagicGift(gift.product_code);
   const auxiliaryEffects = benchmarkMode !== 'no-effects' && benchmarkMode !== 'box-only';
-  const showLight = auxiliaryEffects && benchmarkMode !== 'no-light';
+  const economicalLighting = benchmarkMode === 'emissive-lighting';
+  const showLight = auxiliaryEffects && benchmarkMode !== 'no-light' && !economicalLighting;
   const showGroundGlow = auxiliaryEffects && benchmarkMode !== 'no-ground-glow';
   const showHalo = auxiliaryEffects && benchmarkMode !== 'no-halo';
   const showMagic = auxiliaryEffects && benchmarkMode !== 'no-magic';
@@ -298,7 +304,7 @@ const PremiumPresent: React.FC<{ gift: PremiumGiftData; selected?: boolean; onSe
       </mesh>}
       {benchmarkMode === 'box-only'
         ? <PremiumGiftGeometryBenchmark />
-        : <GiftBoxModel texture={publishedTexture ?? fallbackTexture} ribbonColor={ribbon} magic={magical} />}
+        : <GiftBoxModel texture={publishedTexture ?? fallbackTexture} ribbonColor={ribbon} magic={magical} economicalLighting={economicalLighting} />}
       {showMagic && magical && <MagicGiftEffect quality={quality} reducedMotion={!animationsEnabled} />}
       {showHalo && selected && <SelectionHalo
         radius={magical ? PREMIUM_GIFT_HALO_RADIUS / 1.18 : PREMIUM_GIFT_HALO_RADIUS}
