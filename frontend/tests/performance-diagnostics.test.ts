@@ -127,11 +127,18 @@ test('isolation presets remove only the declared render groups and restore the f
     leafBenchmarkMode: 'lambert-emissive',
     premiumBenchmarkMode: 'emissive-lighting',
   });
+  assert.equal(getDiagnosticIsolationVisibility('candidate-lambert-normal-ambient').leafBenchmarkMode, 'lambert-normal-ambient');
+  assert.equal(getDiagnosticIsolationVisibility('candidate-lambert-environment').leafBenchmarkMode, 'lambert-environment-diffuse');
+  assert.deepEqual(getDiagnosticIsolationVisibility('candidate-environment-combined'), {
+    ...complete,
+    leafBenchmarkMode: 'lambert-environment-diffuse',
+    premiumBenchmarkMode: 'emissive-lighting',
+  });
   assert.deepEqual(getDiagnosticIsolationVisibility('full'), complete);
 });
 
-test('candidate presets expose the requested A through H comparison order', () => {
-  const labels = DIAGNOSTIC_ISOLATIONS.slice(0, 8).map((item) => item.label);
+test('candidate presets expose the requested A through K comparison order', () => {
+  const labels = DIAGNOSTIC_ISOLATIONS.slice(0, 11).map((item) => item.label);
   assert.deepEqual(labels, [
     'A — Original (cena completa)',
     'B — Lambert',
@@ -141,6 +148,9 @@ test('candidate presets expose the requested A through H comparison order', () =
     'F — Lambert + preenchimento emissivo',
     'G — Lambert + resposta de cor ajustada',
     'H — Lambert calibrado + Premium otimizado',
+    'I — Lambert + ambiente por normal',
+    'J — Lambert + ambiente difuso aproximado',
+    'K — Ambiente difuso + Premium otimizado',
   ]);
 });
 
@@ -198,8 +208,24 @@ test('calibrated foliage remains diagnostic-only and high quality stays on the o
   assert.match(diagnostics, /candidate-lambert-emissive/);
   assert.match(diagnostics, /candidate-lambert-color/);
   assert.match(diagnostics, /candidate-calibrated-combined/);
+  assert.match(diagnostics, /candidate-lambert-normal-ambient/);
+  assert.match(diagnostics, /candidate-lambert-environment/);
+  assert.match(diagnostics, /candidate-environment-combined/);
   assert.equal(full.leafBenchmarkMode, 'original');
   assert.equal(full.premiumBenchmarkMode, 'full');
+});
+
+test('ambient foliage candidates preserve Lambert lighting and add only cheap normal-oriented diffuse fill', () => {
+  const tree = readFileSync(new URL('../components/TreeMesh.tsx', import.meta.url), 'utf8');
+  assert.match(tree, /new THREE\.MeshLambertMaterial\(\{ map, side \}\)/);
+  assert.match(tree, /#include <lights_fragment_end>/);
+  assert.match(tree, /inverseTransformDirection\( geometryNormal, viewMatrix \)/);
+  assert.match(tree, /reflectedLight\.indirectDiffuse \+= diffuseColor\.rgb \* leafAmbientFill/);
+  assert.match(tree, /leafQuadratic = 3\.0 \* leafVertical \* leafVertical - 1\.0/);
+  assert.match(tree, /reflectedLight\.indirectDiffuse \+= diffuseColor\.rgb \* max\( leafEnvironmentDiffuse/);
+  assert.match(tree, /customProgramCacheKey = \(\) => `ambient-leaf-\$\{approximation\}-v1`/);
+  assert.match(tree, /useEffect\(\(\) => \(\) => material\.dispose\(\), \[material\]\)/);
+  assert.doesNotMatch(tree, /AmbientLambertLeafMaterial[\s\S]*textureCube\(/);
 });
 
 test('diagnostic counters aggregate every render pass and restore renderer info behavior', () => {

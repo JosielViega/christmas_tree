@@ -17,6 +17,58 @@ const memoryCenters = Array.from({ length: 6 }, (_, index) => {
 // texture, geometry, lights or the production material. Values are linear RGB.
 const LAMBERT_COLOR_RESPONSE = new THREE.Color().setRGB(1.06, 1.12, 1.06);
 
+type AmbientLeafApproximation = 'normal-fill' | 'environment-diffuse';
+
+const AMBIENT_LEAF_SHADER = {
+  'normal-fill': /* glsl */ `
+    vec3 leafWorldNormal = normalize( inverseTransformDirection( geometryNormal, viewMatrix ) );
+    float leafSkyWeight = smoothstep( -0.35, 0.8, leafWorldNormal.y );
+    vec3 leafAmbientFill = mix(
+      vec3( 0.025, 0.042, 0.027 ),
+      vec3( 0.082, 0.125, 0.078 ),
+      leafSkyWeight
+    );
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * leafAmbientFill;
+  `,
+  'environment-diffuse': /* glsl */ `
+    vec3 leafWorldNormal = normalize( inverseTransformDirection( geometryNormal, viewMatrix ) );
+    float leafVertical = leafWorldNormal.y;
+    float leafQuadratic = 3.0 * leafVertical * leafVertical - 1.0;
+    float leafWarmKey = max(
+      dot( leafWorldNormal, normalize( vec3( 0.38, 0.72, 0.58 ) ) ),
+      0.0
+    );
+    vec3 leafEnvironmentDiffuse =
+      vec3( 0.052, 0.078, 0.055 ) +
+      vec3( 0.026, 0.040, 0.036 ) * leafVertical +
+      vec3( -0.008, -0.010, -0.006 ) * leafQuadratic +
+      vec3( 0.022, 0.017, 0.009 ) * leafWarmKey * leafWarmKey;
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * max( leafEnvironmentDiffuse, vec3( 0.018 ) );
+  `,
+} as const;
+
+const AmbientLambertLeafMaterial: React.FC<{
+  approximation: AmbientLeafApproximation;
+  map: THREE.Texture;
+  side: THREE.Side;
+}> = ({ approximation, map, side }) => {
+  const material = useMemo(() => {
+    const nextMaterial = new THREE.MeshLambertMaterial({ map, side });
+    nextMaterial.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>\n${AMBIENT_LEAF_SHADER[approximation]}`,
+      );
+    };
+    nextMaterial.customProgramCacheKey = () => `ambient-leaf-${approximation}-v1`;
+    return nextMaterial;
+  }, [approximation, map, side]);
+
+  useEffect(() => () => material.dispose(), [material]);
+
+  return <primitive object={material} attach="material" />;
+};
+
 const seededRandom = (seed: number) => () => {
   seed |= 0;
   seed = seed + 0x6D2B79F5 | 0;
@@ -146,6 +198,11 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
   useEffect(() => () => leafGeometry.dispose(), [leafGeometry]);
   const leafMaterial = getLeafMaterialProfile(leafDetail);
   const isLambertBenchmark = ['lambert', 'lambert-front-side', 'lambert-emissive', 'lambert-color'].includes(benchmarkMode);
+  const ambientApproximation = benchmarkMode === 'lambert-normal-ambient'
+    ? 'normal-fill'
+    : benchmarkMode === 'lambert-environment-diffuse'
+      ? 'environment-diffuse'
+      : null;
 
   // Generate particles for the tree body
   const { innerParticles, outerParticles } = useMemo(() => {
@@ -372,7 +429,13 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
           emissiveIntensity={benchmarkMode === 'lambert-emissive' ? leafMaterial.emissiveIntensity : 0}
           side={benchmarkMode === 'lambert-front-side' || leafDetail === 'full' ? THREE.FrontSide : THREE.DoubleSide}
         />}
-        {!['opaque', 'unlit-textured', 'lambert', 'lambert-front-side', 'lambert-emissive', 'lambert-color'].includes(benchmarkMode) && <meshStandardMaterial key={benchmarkMode}
+        {ambientApproximation && <AmbientLambertLeafMaterial
+          key={benchmarkMode}
+          approximation={ambientApproximation}
+          map={leafTexture}
+          side={leafDetail === 'full' ? THREE.FrontSide : THREE.DoubleSide}
+        />}
+        {!['opaque', 'unlit-textured', 'lambert', 'lambert-front-side', 'lambert-emissive', 'lambert-color', 'lambert-normal-ambient', 'lambert-environment-diffuse'].includes(benchmarkMode) && <meshStandardMaterial key={benchmarkMode}
               map={benchmarkMode === 'no-texture' ? null : leafTexture}
               roughness={leafMaterial.roughness}
               metalness={leafMaterial.metalness}
