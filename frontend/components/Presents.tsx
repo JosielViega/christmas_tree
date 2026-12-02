@@ -250,13 +250,23 @@ interface PresentsProps {
   selectedPremiumGiftId?: string | null;
   animationsEnabled?: boolean;
   quality?: PerformanceQuality;
+  showDecorativePresents?: boolean;
+  showPremiumGifts?: boolean;
+  premiumBenchmarkMode?: 'full' | 'box-only' | 'no-effects';
 }
 
-const PremiumPresent: React.FC<{ gift: PremiumGiftData; selected?: boolean; onSelect?: (gift: PremiumGiftData) => void; animationsEnabled?: boolean; quality: PerformanceQuality }> = ({ gift, selected = false, onSelect, animationsEnabled = true, quality }) => {
+const PremiumGiftGeometryBenchmark: React.FC = () => {
+  const geometry = useMemo(() => createGiftBoxGeometry(), []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return <mesh geometry={geometry} position={[0, 0.5, 0]}><meshBasicMaterial color="#2f8b58" /></mesh>;
+};
+
+const PremiumPresent: React.FC<{ gift: PremiumGiftData; selected?: boolean; onSelect?: (gift: PremiumGiftData) => void; animationsEnabled?: boolean; quality: PerformanceQuality; benchmarkMode?: 'full' | 'box-only' | 'no-effects' }> = ({ gift, selected = false, onSelect, animationsEnabled = true, quality, benchmarkMode = 'full' }) => {
   const fallbackTexture = useGiftTexture('#0f8f54', 'checkers');
   const [publishedTexture, setPublishedTexture] = useState<THREE.Texture | null>(null);
   const transform = getPremiumGiftTransform(gift.position_index, gift.layout_version);
   useEffect(() => {
+    if (benchmarkMode === 'box-only') return;
     let active = true;
     let loaded: THREE.Texture | null = null;
     new THREE.TextureLoader().load(gift.texture_url, (texture) => {
@@ -267,22 +277,25 @@ const PremiumPresent: React.FC<{ gift: PremiumGiftData; selected?: boolean; onSe
       if (active) setPublishedTexture(texture); else texture.dispose();
     }, undefined, () => { if (active) setPublishedTexture(null); });
     return () => { active = false; loaded?.dispose(); };
-  }, [gift.texture_url]);
+  }, [benchmarkMode, gift.texture_url]);
   const ribbon = gift.gift_style === 'romantic' ? '#e94b68' : gift.gift_style === 'magic' ? '#9f7aea' : '#FFD700';
   const magical = isMagicGift(gift.product_code);
+  const auxiliaryEffects = benchmarkMode === 'full';
   return (
     <group position={transform.position} rotation={transform.rotation} scale={getPremiumGiftScale(gift.product_code, selected)}
       onClick={(event) => { event.stopPropagation(); onSelect?.(gift); }}
       onPointerOver={(event) => { event.stopPropagation(); document.body.style.cursor = 'pointer'; }}
       onPointerOut={() => { document.body.style.cursor = 'default'; }}>
-      <pointLight position={[0, 1.1, 0.4]} color="#ffe19a" intensity={0.22} distance={2.8} decay={2} />
-      <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+      {auxiliaryEffects && <pointLight position={[0, 1.1, 0.4]} color="#ffe19a" intensity={0.22} distance={2.8} decay={2} />}
+      {auxiliaryEffects && <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
         <ringGeometry args={[0.86, 1.06, 32]} />
         <meshBasicMaterial color="#e7c15a" transparent opacity={0.06} depthWrite={false} />
-      </mesh>
-      <GiftBoxModel texture={publishedTexture ?? fallbackTexture} ribbonColor={ribbon} magic={magical} />
-      {magical && <MagicGiftEffect quality={quality} reducedMotion={!animationsEnabled} />}
-      {selected && <SelectionHalo
+      </mesh>}
+      {benchmarkMode === 'box-only'
+        ? <PremiumGiftGeometryBenchmark />
+        : <GiftBoxModel texture={publishedTexture ?? fallbackTexture} ribbonColor={ribbon} magic={magical} />}
+      {auxiliaryEffects && magical && <MagicGiftEffect quality={quality} reducedMotion={!animationsEnabled} />}
+      {auxiliaryEffects && selected && <SelectionHalo
         radius={magical ? PREMIUM_GIFT_HALO_RADIUS / 1.18 : PREMIUM_GIFT_HALO_RADIUS}
         position={[0, 0.56, -0.08]}
         animated={animationsEnabled}
@@ -292,7 +305,7 @@ const PremiumPresent: React.FC<{ gift: PremiumGiftData; selected?: boolean; onSe
   );
 };
 
-const Presents: React.FC<PresentsProps> = ({ isExploded = false, specialGiftCount = 0, premiumGifts = [], onPremiumGiftSelect, selectedPremiumGiftId = null, animationsEnabled = true, quality = 'balanced' }) => {
+const Presents: React.FC<PresentsProps> = ({ isExploded = false, specialGiftCount = 0, premiumGifts = [], onPremiumGiftSelect, selectedPremiumGiftId = null, animationsEnabled = true, quality = 'balanced', showDecorativePresents = true, showPremiumGifts = true, premiumBenchmarkMode = 'full' }) => {
   const presents = useMemo(() => {
     const items: PresentProps[] = [];
     const patterns = ['solid', 'stripes', 'dots', 'checkers'] as const;
@@ -337,16 +350,16 @@ const Presents: React.FC<PresentsProps> = ({ isExploded = false, specialGiftCoun
 
   return (
     <group>
-      {presents.filter((present) => premiumGifts.every((gift) => horizontalGiftDistance(
+      {showDecorativePresents && presents.filter((present) => premiumGifts.every((gift) => horizontalGiftDistance(
         [present.position.x, present.position.y, present.position.z],
         getPremiumGiftTransform(gift.position_index, gift.layout_version).position,
       ) >= getPremiumGiftClearance(gift.product_code))).map((p, i) => (
         <PresentBox key={i} {...p} isExploded={isExploded} animationsEnabled={animationsEnabled} />
       ))}
-      {specialPresents.slice(0, specialGiftCount).map((present, index) => (
+      {showDecorativePresents && specialPresents.slice(0, specialGiftCount).map((present, index) => (
         <PresentBox key={`special-${index}`} {...present} isExploded={isExploded} animationsEnabled={animationsEnabled} />
       ))}
-      {premiumGifts.map((gift) => <PremiumPresent key={gift.public_id} gift={gift} selected={gift.public_id === selectedPremiumGiftId} onSelect={onPremiumGiftSelect} animationsEnabled={animationsEnabled} quality={quality} />)}
+      {showPremiumGifts && premiumGifts.map((gift) => <PremiumPresent key={gift.public_id} gift={gift} selected={gift.public_id === selectedPremiumGiftId} onSelect={onPremiumGiftSelect} animationsEnabled={animationsEnabled} quality={quality} benchmarkMode={premiumBenchmarkMode} />)}
     </group>
   );
 };

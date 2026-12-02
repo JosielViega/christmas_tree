@@ -5,6 +5,7 @@ import {
   copyDiagnosticText,
   createDiagnosticReport,
   FrameTimeBuffer,
+  getDiagnosticIsolationVisibility,
   getLimitedBrowserIdentity,
   isPerformanceDiagnosticsEnabled,
   summarizeDiagnosticFrames,
@@ -77,12 +78,52 @@ test('copied report is structured and excludes private application data', () => 
     measuredDurationMs: 20_000,
     metrics,
     browser: 'Chrome 140 / Android',
+    isolation: 'no-photos',
   });
   assert.match(report, /cenário: C — Zoom afastado/);
   assert.match(report, /fps_1%_low: 25\.0/);
   assert.match(report, /tempo_gpu_ms: indisponível/);
   assert.match(report, /framebuffer: 585x1266/);
+  assert.match(report, /isolamento: Sem Polaroids/);
+  assert.match(report, /técnica_isolamento: Desmonta Polaroids/);
   assert.doesNotMatch(report, /cookie|csrf|token|recovery|owner|message|payment|https?:\/\//i);
+});
+
+test('isolation presets remove only the declared render groups and restore the full scene', () => {
+  const complete = getDiagnosticIsolationVisibility('full');
+  assert.deepEqual(getDiagnosticIsolationVisibility('full'), complete);
+  assert.equal(getDiagnosticIsolationVisibility('no-stars').stars, false);
+  assert.equal(getDiagnosticIsolationVisibility('no-ambient').ambientEffects, false);
+  assert.equal(getDiagnosticIsolationVisibility('no-premium-gifts').premiumGifts, false);
+  assert.equal(getDiagnosticIsolationVisibility('no-premium-gifts').decorativePresents, true);
+  assert.equal(getDiagnosticIsolationVisibility('premium-box-only').premiumBenchmarkMode, 'box-only');
+  assert.equal(getDiagnosticIsolationVisibility('premium-no-effects').premiumBenchmarkMode, 'no-effects');
+  assert.equal(getDiagnosticIsolationVisibility('no-photos').photos, false);
+  assert.equal(getDiagnosticIsolationVisibility('no-social').socialOrnaments, false);
+  assert.equal(getDiagnosticIsolationVisibility('no-foliage').foliage, false);
+  assert.equal(getDiagnosticIsolationVisibility('opaque-foliage').simplifiedFoliageMaterial, true);
+  assert.deepEqual(getDiagnosticIsolationVisibility('full'), complete);
+});
+
+test('tree-only benchmark keeps foliage and necessary lighting while removing secondary scene groups', () => {
+  const isolated = getDiagnosticIsolationVisibility('tree-only');
+  assert.equal(isolated.foliage, true);
+  assert.equal(isolated.stars, false);
+  assert.equal(isolated.ambientEffects, false);
+  assert.equal(isolated.treeDecorations, false);
+  assert.equal(isolated.decorativePresents, false);
+  assert.equal(isolated.premiumGifts, false);
+  assert.equal(isolated.photos, false);
+  assert.equal(isolated.socialOrnaments, false);
+});
+
+test('premium isolation can avoid private texture requests and auxiliary render effects', () => {
+  const presents = readFileSync(new URL('../components/Presents.tsx', import.meta.url), 'utf8');
+  assert.match(presents, /if \(benchmarkMode === 'box-only'\) return;/);
+  assert.match(presents, /benchmarkMode === 'box-only'[\s\S]*PremiumGiftGeometryBenchmark/);
+  assert.match(presents, /auxiliaryEffects && magical && <MagicGiftEffect/);
+  assert.match(presents, /auxiliaryEffects && selected && <SelectionHalo/);
+  assert.doesNotMatch(presents, /fetch\(|localStorage|sessionStorage/);
 });
 
 test('limited browser identity never copies the complete user agent', () => {
@@ -112,5 +153,9 @@ test('panel is mobile-safe, low-frequency and cannot alter scene quality', () =>
   assert.match(panel, /safe-area-inset-top/);
   assert.match(panel, /maxHeight: 'calc\(100dvh/);
   assert.match(panel, /now - lastReportAt\.current < 1_000/);
+  assert.match(scene, /activeQuality !== 'high' \? diagnosticIsolation : 'full'/);
+  assert.match(scene, /setDiagnosticResult\(null\)/);
+  assert.match(scene, /showPremiumGifts=\{isolationVisibility\.premiumGifts\}/);
+  assert.match(panel, /Perfil Alto bloqueado na cena completa/);
   assert.doesNotMatch(panel, /setInterval|setTimeout|console\.log/);
 });

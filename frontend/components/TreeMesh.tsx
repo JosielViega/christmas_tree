@@ -76,6 +76,7 @@ interface TreeMeshProps {
   particleCount?: number;
   leafDetail?: LeafDetail;
   animationsEnabled?: boolean;
+  benchmarkOpaqueMaterial?: boolean;
 }
 
 const TreeMesh: React.FC<TreeMeshProps> = ({
@@ -84,6 +85,7 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
   particleCount = TREE_CONFIG.PARTICLE_COUNT,
   leafDetail = 'full',
   animationsEnabled = true,
+  benchmarkOpaqueMaterial = false,
 }) => {
   const innerMeshRef = useRef<THREE.InstancedMesh>(null);
   const outerMeshRef = useRef<THREE.InstancedMesh>(null);
@@ -354,14 +356,16 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
 
       {/* Outer layers with leaf shapes */}
       <instancedMesh ref={outerMeshRef} args={[leafGeometry, undefined, outerParticles.length]}>
-        <meshStandardMaterial
-          map={leafTexture}
-          roughness={leafMaterial.roughness}
-          metalness={leafMaterial.metalness}
-          emissive={leafMaterial.emissive}
-          emissiveIntensity={leafMaterial.emissiveIntensity}
-          side={leafDetail === 'full' ? THREE.FrontSide : THREE.DoubleSide}
-        />
+        {benchmarkOpaqueMaterial
+          ? <meshBasicMaterial color="#2d7f43" side={THREE.FrontSide} />
+          : <meshStandardMaterial
+              map={leafTexture}
+              roughness={leafMaterial.roughness}
+              metalness={leafMaterial.metalness}
+              emissive={leafMaterial.emissive}
+              emissiveIntensity={leafMaterial.emissiveIntensity}
+              side={leafDetail === 'full' ? THREE.FrontSide : THREE.DoubleSide}
+            />}
       </instancedMesh>
     </group>
   );

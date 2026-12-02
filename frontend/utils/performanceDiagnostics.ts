@@ -15,6 +15,72 @@ export const DIAGNOSTIC_SCENARIOS = [
 
 export type DiagnosticScenario = (typeof DIAGNOSTIC_SCENARIOS)[number]['value'];
 
+export const DIAGNOSTIC_ISOLATIONS = [
+  { value: 'full', label: 'Cena completa (referência)', implementation: 'Cena normal; nenhum grupo é removido.' },
+  { value: 'no-stars', label: 'Sem céu estrelado', implementation: 'Desmonta Stars; renderização e atualização são suspensas.' },
+  { value: 'no-ambient', label: 'Sem partículas/ambiente', implementation: 'Desmonta neve, trenó, estrela cadente e Sparkles; renderização e useFrame são suspensos.' },
+  { value: 'no-premium-gifts', label: 'Sem presentes premium', implementation: 'Desmonta somente presentes publicados; caixas decorativas permanecem.' },
+  { value: 'premium-box-only', label: 'Presentes: somente geometria', implementation: 'Mantém posição e geometria principal das caixas premium; não baixa textura e remove fitas, luzes, halos e efeitos.' },
+  { value: 'premium-no-effects', label: 'Presentes: sem efeitos auxiliares', implementation: 'Mantém caixa, textura e laço; remove luz, disco, halo e partículas mágicas.' },
+  { value: 'no-photos', label: 'Sem Polaroids', implementation: 'Desmonta Polaroids, suspende useFrame e libera as referências de textura.' },
+  { value: 'no-social', label: 'Sem enfeites sociais', implementation: 'Desmonta somente enfeites persistidos; decorações automáticas permanecem.' },
+  { value: 'no-foliage', label: 'Sem folhagem', implementation: 'Desmonta TreeMesh e suspende sua atualização por quadro.' },
+  { value: 'tree-only', label: 'Somente árvore essencial', implementation: 'Mantém somente TreeMesh e a iluminação necessária; desmonta cenário, decorações e itens sociais.' },
+  { value: 'opaque-foliage', label: 'Folhagem opaca simplificada', implementation: 'Mantém a geometria e troca apenas o material externo por MeshBasicMaterial opaco, sem textura.' },
+] as const;
+
+export type DiagnosticIsolation = (typeof DIAGNOSTIC_ISOLATIONS)[number]['value'];
+
+export interface DiagnosticIsolationVisibility {
+  stars: boolean;
+  ambientEffects: boolean;
+  treeDecorations: boolean;
+  decorativePresents: boolean;
+  premiumGifts: boolean;
+  photos: boolean;
+  socialOrnaments: boolean;
+  foliage: boolean;
+  simplifiedFoliageMaterial: boolean;
+  premiumBenchmarkMode: 'full' | 'box-only' | 'no-effects';
+}
+
+export const getDiagnosticIsolationVisibility = (isolation: DiagnosticIsolation): DiagnosticIsolationVisibility => {
+  const full: DiagnosticIsolationVisibility = {
+    stars: true,
+    ambientEffects: true,
+    treeDecorations: true,
+    decorativePresents: true,
+    premiumGifts: true,
+    photos: true,
+    socialOrnaments: true,
+    foliage: true,
+    simplifiedFoliageMaterial: false,
+    premiumBenchmarkMode: 'full',
+  };
+  if (isolation === 'no-stars') return { ...full, stars: false };
+  if (isolation === 'no-ambient') return { ...full, ambientEffects: false };
+  if (isolation === 'no-premium-gifts') return { ...full, premiumGifts: false };
+  if (isolation === 'premium-box-only') return { ...full, premiumBenchmarkMode: 'box-only' };
+  if (isolation === 'premium-no-effects') return { ...full, premiumBenchmarkMode: 'no-effects' };
+  if (isolation === 'no-photos') return { ...full, photos: false };
+  if (isolation === 'no-social') return { ...full, socialOrnaments: false };
+  if (isolation === 'no-foliage') return { ...full, foliage: false };
+  if (isolation === 'opaque-foliage') return { ...full, simplifiedFoliageMaterial: true };
+  if (isolation === 'tree-only') {
+    return {
+      ...full,
+      stars: false,
+      ambientEffects: false,
+      treeDecorations: false,
+      decorativePresents: false,
+      premiumGifts: false,
+      photos: false,
+      socialOrnaments: false,
+    };
+  }
+  return full;
+};
+
 export interface PerformanceMetrics {
   averageFps: number;
   smoothedFps: number;
@@ -48,6 +114,7 @@ export interface DiagnosticSampleSession {
   startedAt: string;
   durationMs: number;
   active: boolean;
+  isolation: DiagnosticIsolation;
 }
 
 export interface DiagnosticSampleResult {
@@ -143,6 +210,7 @@ export const createDiagnosticReport = ({
   measuredDurationMs,
   metrics,
   browser,
+  isolation,
 }: {
   capturedAt: string;
   scenario: DiagnosticScenario;
@@ -150,12 +218,16 @@ export const createDiagnosticReport = ({
   measuredDurationMs: number;
   metrics: PerformanceMetrics;
   browser: string;
+  isolation: DiagnosticIsolation;
 }): string => {
   const scenarioLabel = DIAGNOSTIC_SCENARIOS.find((item) => item.value === scenario)?.label ?? 'Cenário não informado';
+  const isolationInfo = DIAGNOSTIC_ISOLATIONS.find((item) => item.value === isolation) ?? DIAGNOSTIC_ISOLATIONS[0];
   return [
     'CHRISTMAS TREE — DIAGNÓSTICO WEBGL',
     `data: ${capturedAt}`,
     `cenário: ${scenarioLabel}`,
+    `isolamento: ${isolationInfo.label}`,
+    `técnica_isolamento: ${isolationInfo.implementation}`,
     `perfil: ${quality}`,
     `duração: ${decimal(measuredDurationMs / 1_000, 1)} s`,
     `fps_médio: ${decimal(metrics.averageFps)}`,

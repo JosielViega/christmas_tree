@@ -5,6 +5,7 @@ import type { PerformanceQuality } from '../utils/performance';
 import {
   copyDiagnosticText,
   createDiagnosticReport,
+  DIAGNOSTIC_ISOLATIONS,
   DIAGNOSTIC_ROLLING_CAPACITY,
   DIAGNOSTIC_SAMPLE_CAPACITY,
   DIAGNOSTIC_SAMPLE_DURATION_MS,
@@ -16,6 +17,7 @@ import {
 import type {
   DiagnosticSampleResult,
   DiagnosticSampleSession,
+  DiagnosticIsolation,
   DiagnosticScenario,
   PerformanceMetrics,
 } from '../utils/performanceDiagnostics';
@@ -29,7 +31,8 @@ export const PerformanceProbe: React.FC<{
   sample: DiagnosticSampleSession | null;
   onMetrics: (metrics: PerformanceMetrics) => void;
   onSampleComplete: (result: DiagnosticSampleResult) => void;
-}> = ({ quality, sample, onMetrics, onSampleComplete }) => {
+  isolation: DiagnosticIsolation;
+}> = ({ quality, sample, onMetrics, onSampleComplete, isolation }) => {
   const gl = useThree((state) => state.gl);
   const size = useThree((state) => state.size);
   const rollingFrames = useRef(new FrameTimeBuffer(DIAGNOSTIC_ROLLING_CAPACITY));
@@ -90,10 +93,19 @@ export const PerformanceProbe: React.FC<{
         measuredDurationMs,
         metrics,
         browser,
+        isolation: active.session.isolation,
       }),
     });
     activeSample.current = null;
   };
+
+  useEffect(() => {
+    rollingFrames.current.clear();
+    sampledFrames.current.clear();
+    activeSample.current = null;
+    completedSampleId.current = null;
+    lastReportAt.current = performance.now();
+  }, [isolation]);
 
   useEffect(() => {
     const canvas = gl.domElement;
@@ -139,12 +151,16 @@ export const PerformanceDiagnosticsPanel: React.FC<{
   result: DiagnosticSampleResult | null;
   onStartSample: (scenario: DiagnosticScenario) => void;
   onStopSample: () => void;
-}> = ({ metrics, activeQuality, sample, result, onStartSample, onStopSample }) => {
+  isolation: DiagnosticIsolation;
+  onIsolationChange: (isolation: DiagnosticIsolation) => void;
+}> = ({ metrics, activeQuality, sample, result, onStartSample, onStopSample, isolation, onIsolationChange }) => {
   const [expanded, setExpanded] = useState(false);
   const [scenario, setScenario] = useState<DiagnosticScenario>('stationary');
   const [copyStatus, setCopyStatus] = useState('');
   const reportRef = useRef<HTMLTextAreaElement>(null);
   const active = sample?.active === true;
+  const isolationLocked = activeQuality === 'high';
+  const isolationInfo = DIAGNOSTIC_ISOLATIONS.find((item) => item.value === isolation) ?? DIAGNOSTIC_ISOLATIONS[0];
 
   const copy = async () => {
     if (!result) return;
@@ -190,6 +206,22 @@ export const PerformanceDiagnosticsPanel: React.FC<{
             {DIAGNOSTIC_SCENARIOS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </label>
+        <fieldset style={{ margin: '9px 0 0', padding: 7, border: '1px solid rgba(255,241,161,.18)', borderRadius: 9 }}>
+          <legend style={{ color: '#fff1a1', padding: '0 4px' }}>Isolamento de renderização</legend>
+          <select
+            aria-label="Isolamento de renderização"
+            value={isolation}
+            disabled={active || isolationLocked}
+            onChange={(event) => onIsolationChange(event.target.value as DiagnosticIsolation)}
+            style={{ ...buttonStyle, display: 'block', width: '100%', background: '#07120d' }}
+          >
+            {DIAGNOSTIC_ISOLATIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+          <p style={{ margin: '6px 0 0', color: '#fff9' }}>{isolationInfo.implementation}</p>
+          {isolationLocked
+            ? <p role="status" style={{ margin: '5px 0 0', color: '#ffd7a1' }}>Perfil Alto bloqueado na cena completa.</p>
+            : isolation !== 'full' && <p role="status" style={{ margin: '5px 0 0', color: '#bfffd5' }}>Aguarde a cena estabilizar antes de iniciar a amostra.</p>}
+        </fieldset>
         {active
           ? <button type="button" onClick={onStopSample} style={{ ...buttonStyle, width: '100%', marginTop: 7 }}>Finalizar amostra agora</button>
           : <button type="button" onClick={() => onStartSample(scenario)} style={{ ...buttonStyle, width: '100%', marginTop: 7 }}>Iniciar amostra de {DIAGNOSTIC_SAMPLE_DURATION_MS / 1_000}s</button>}

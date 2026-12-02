@@ -42,9 +42,10 @@ import {
 import type { DiagnosticSampleResult, DiagnosticSampleSession, PerformanceMetrics } from './PerformanceDiagnostics';
 import {
   DIAGNOSTIC_SAMPLE_DURATION_MS,
+  getDiagnosticIsolationVisibility,
   isPerformanceDiagnosticsEnabled,
 } from '../utils/performanceDiagnostics';
-import type { DiagnosticScenario } from '../utils/performanceDiagnostics';
+import type { DiagnosticIsolation, DiagnosticScenario } from '../utils/performanceDiagnostics';
 
 interface SceneProps {
   photos: PhotoData[];
@@ -652,9 +653,15 @@ const Scene: React.FC<SceneProps> = ({
   const [performanceMetrics, setPerformanceMetrics] = useState<PerformanceMetrics | null>(null);
   const [diagnosticSample, setDiagnosticSample] = useState<DiagnosticSampleSession | null>(null);
   const [diagnosticResult, setDiagnosticResult] = useState<DiagnosticSampleResult | null>(null);
+  const [diagnosticIsolation, setDiagnosticIsolation] = useState<DiagnosticIsolation>('full');
   const diagnosticSequence = useRef(0);
   const diagnosticsEnabled = useMemo(() => isPerformanceDiagnosticsEnabled(window.location.search), []);
   const activeQuality = resolveGraphicsQuality(qualityPreference, initialQuality);
+  const effectiveDiagnosticIsolation = diagnosticsEnabled && activeQuality !== 'high' ? diagnosticIsolation : 'full';
+  const isolationVisibility = useMemo(
+    () => getDiagnosticIsolationVisibility(effectiveDiagnosticIsolation),
+    [effectiveDiagnosticIsolation],
+  );
   const performanceBudget = getPerformanceBudget(activeQuality);
   const activeDpr = getPerformanceDpr(activeQuality, window.devicePixelRatio);
   const treeParticleCount = getTreeParticleCount(activeQuality, TREE_CONFIG.PARTICLE_COUNT);
@@ -674,6 +681,7 @@ const Scene: React.FC<SceneProps> = ({
       startedAt: new Date().toISOString(),
       durationMs: DIAGNOSTIC_SAMPLE_DURATION_MS,
       active: true,
+      isolation: effectiveDiagnosticIsolation,
     });
   };
   const stopDiagnosticSample = () => setDiagnosticSample((current) => current ? { ...current, active: false } : null);
@@ -681,6 +689,18 @@ const Scene: React.FC<SceneProps> = ({
     setDiagnosticResult(result);
     setDiagnosticSample(null);
   };
+  const changeDiagnosticIsolation = (isolation: DiagnosticIsolation) => {
+    if (activeQuality === 'high') return;
+    setDiagnosticSample(null);
+    setDiagnosticResult(null);
+    setPerformanceMetrics(null);
+    setDiagnosticIsolation(isolation);
+  };
+  useEffect(() => {
+    setDiagnosticSample(null);
+    setDiagnosticResult(null);
+    setPerformanceMetrics(null);
+  }, [activeQuality, effectiveDiagnosticIsolation]);
 
   return (
     <>
@@ -713,6 +733,7 @@ const Scene: React.FC<SceneProps> = ({
         sample={diagnosticSample}
         onMetrics={setPerformanceMetrics}
         onSampleComplete={completeDiagnosticSample}
+        isolation={effectiveDiagnosticIsolation}
       />}
       <CameraController
         zoomLevel={zoomLevel}
@@ -745,8 +766,8 @@ const Scene: React.FC<SceneProps> = ({
         {activeQuality !== 'economy' && <spotLight position={[0, 30, 0]} intensity={1} angle={0.5} penumbra={1} color="#ffffff" />}
       </>}
 
-      {effectsEnabled && <Stars radius={100} depth={50} count={performanceBudget.starCount + Math.round(progressionEffects.atmosphereBoost * 200 * performanceBudget.sparkleScale)} factor={4} saturation={0} fade speed={animationsEnabled ? 1 + progressionEffects.atmosphereBoost * 0.15 : 0} />}
-      {effectsEnabled && <AmbientNight
+      {effectsEnabled && isolationVisibility.stars && <Stars radius={100} depth={50} count={performanceBudget.starCount + Math.round(progressionEffects.atmosphereBoost * 200 * performanceBudget.sparkleScale)} factor={4} saturation={0} fade speed={animationsEnabled ? 1 + progressionEffects.atmosphereBoost * 0.15 : 0} />}
+      {effectsEnabled && isolationVisibility.ambientEffects && <AmbientNight
         quality={ambientQuality}
         reducedMotion={!animationsEnabled}
         recording={isRecording}
@@ -754,17 +775,17 @@ const Scene: React.FC<SceneProps> = ({
       />}
 
       {/* Global Snow Effect */}
-      {effectsEnabled && <Snow isExploded={isExploded} atmosphereBoost={progressionEffects.atmosphereBoost} count={performanceBudget.snowCount} animationsEnabled={animationsEnabled} />}
+      {effectsEnabled && isolationVisibility.ambientEffects && <Snow isExploded={isExploded} atmosphereBoost={progressionEffects.atmosphereBoost} count={performanceBudget.snowCount} animationsEnabled={animationsEnabled} />}
 
       {/* 3D Scene Elements */}
       <group position={[0, TREE_OFFSET_Y, 0]}>
-        <TreeMesh isExploded={isExploded} photos={photos} particleCount={treeParticleCount} leafDetail={performanceBudget.leafDetail} animationsEnabled={animationsEnabled} />
-        <SpiralDecor isExploded={isExploded} photos={photos} lightBoost={progressionEffects.lightBoost} celebrating={isProgressionCelebrating} reducedMotion={!animationsEnabled} particleScale={performanceBudget.sparkleScale} showSpiral={effectsEnabled} showAutomaticOrnaments={automaticOrnamentsEnabled} dynamicLights={dynamicLightsEnabled} animationsEnabled={animationsEnabled} />
-        <Star isExploded={isExploded} glowBoost={progressionEffects.starGlowBoost} celebrating={isProgressionCelebrating} sparkleScale={effectsEnabled ? performanceBudget.sparkleScale : 0} animationsEnabled={animationsEnabled} />
-        {giftsAndPhotosEnabled && !(isRecording && recordingType === 'ALBUM') && <Presents isExploded={isExploded} specialGiftCount={progressionEffects.specialGiftCount} premiumGifts={premiumGifts} onPremiumGiftSelect={onPremiumGiftSelect} selectedPremiumGiftId={focusedPhoto?.id.startsWith('premium-gift-') ? focusedPhoto.id.slice('premium-gift-'.length) : null} animationsEnabled={animationsEnabled} quality={activeQuality} />}
+        {isolationVisibility.foliage && <TreeMesh isExploded={isExploded} photos={photos} particleCount={treeParticleCount} leafDetail={performanceBudget.leafDetail} animationsEnabled={animationsEnabled} benchmarkOpaqueMaterial={isolationVisibility.simplifiedFoliageMaterial} />}
+        {isolationVisibility.treeDecorations && <SpiralDecor isExploded={isExploded} photos={photos} lightBoost={progressionEffects.lightBoost} celebrating={isProgressionCelebrating} reducedMotion={!animationsEnabled} particleScale={performanceBudget.sparkleScale} showSpiral={effectsEnabled} showAutomaticOrnaments={automaticOrnamentsEnabled} dynamicLights={dynamicLightsEnabled} animationsEnabled={animationsEnabled} />}
+        {isolationVisibility.treeDecorations && <Star isExploded={isExploded} glowBoost={progressionEffects.starGlowBoost} celebrating={isProgressionCelebrating} sparkleScale={effectsEnabled ? performanceBudget.sparkleScale : 0} animationsEnabled={animationsEnabled} />}
+        {giftsAndPhotosEnabled && (isolationVisibility.decorativePresents || isolationVisibility.premiumGifts) && !(isRecording && recordingType === 'ALBUM') && <Presents isExploded={isExploded} specialGiftCount={progressionEffects.specialGiftCount} premiumGifts={premiumGifts} onPremiumGiftSelect={onPremiumGiftSelect} selectedPremiumGiftId={focusedPhoto?.id.startsWith('premium-gift-') ? focusedPhoto.id.slice('premium-gift-'.length) : null} animationsEnabled={animationsEnabled} quality={activeQuality} showDecorativePresents={isolationVisibility.decorativePresents} showPremiumGifts={isolationVisibility.premiumGifts} premiumBenchmarkMode={isolationVisibility.premiumBenchmarkMode} />}
 
         {/* Magic Flies / Sparkles around the tree */}
-        {effectsEnabled && <Sparkles
+        {effectsEnabled && isolationVisibility.ambientEffects && <Sparkles
           position={[0, -3, 0]}
           count={Math.max(24, Math.round((160 + progressionEffects.goldenParticleCount) * performanceBudget.sparkleScale))}
           scale={[12, 10, 12]}
@@ -775,13 +796,13 @@ const Scene: React.FC<SceneProps> = ({
           material-toneMapped={false}
         />}
 
-        {effectsEnabled && isProgressionCelebrating && (
+        {effectsEnabled && isolationVisibility.ambientEffects && isProgressionCelebrating && (
           <Sparkles position={[0, 0, 0]} count={Math.max(12, Math.round(48 * performanceBudget.sparkleScale))} scale={[13, 16, 13]} size={3} speed={animationsEnabled ? 0.65 : 0} opacity={0.9} color="#fff1a1" material-toneMapped={false} />
         )}
 
-        {dynamicLightsEnabled && progressionEffects.fullyEnchanted && <pointLight position={[0, 3, 7]} intensity={0.45} color="#fff1a1" distance={18} decay={2} />}
+        {isolationVisibility.treeDecorations && dynamicLightsEnabled && progressionEffects.fullyEnchanted && <pointLight position={[0, 3, 7]} intensity={0.45} color="#fff1a1" distance={18} decay={2} />}
 
-        {giftsAndPhotosEnabled && photos.map((photo) => (
+        {giftsAndPhotosEnabled && isolationVisibility.photos && photos.map((photo) => (
           <Polaroid
             key={photo.id}
             data={photo}
@@ -791,7 +812,7 @@ const Scene: React.FC<SceneProps> = ({
             animationsEnabled={animationsEnabled}
           />
         ))}
-        {ornaments.map((ornament) => (
+        {isolationVisibility.socialOrnaments && ornaments.map((ornament) => (
           <SocialOrnament
             key={ornament.public_id}
             ornament={ornament}
@@ -821,6 +842,8 @@ const Scene: React.FC<SceneProps> = ({
       result={diagnosticResult}
       onStartSample={startDiagnosticSample}
       onStopSample={stopDiagnosticSample}
+      isolation={effectiveDiagnosticIsolation}
+      onIsolationChange={changeDiagnosticIsolation}
     />}
     </>
   );
