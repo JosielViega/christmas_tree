@@ -7,6 +7,7 @@ import { createProceduralGiftTexture } from '../utils/giftTextures';
 import type { GiftWrappingPattern } from '../utils/giftTextures';
 import type { PremiumGiftData } from '../types';
 import type { PerformanceQuality } from '../utils/performance';
+import type { PremiumBenchmarkMode } from '../utils/performanceDiagnostics';
 import {
   getMagicGiftEffectPolicy,
   getPremiumGiftClearance,
@@ -252,7 +253,7 @@ interface PresentsProps {
   quality?: PerformanceQuality;
   showDecorativePresents?: boolean;
   showPremiumGifts?: boolean;
-  premiumBenchmarkMode?: 'full' | 'box-only' | 'no-effects';
+  premiumBenchmarkMode?: PremiumBenchmarkMode;
 }
 
 const PremiumGiftGeometryBenchmark: React.FC = () => {
@@ -261,7 +262,7 @@ const PremiumGiftGeometryBenchmark: React.FC = () => {
   return <mesh geometry={geometry} position={[0, 0.5, 0]}><meshBasicMaterial color="#2f8b58" /></mesh>;
 };
 
-const PremiumPresent: React.FC<{ gift: PremiumGiftData; selected?: boolean; onSelect?: (gift: PremiumGiftData) => void; animationsEnabled?: boolean; quality: PerformanceQuality; benchmarkMode?: 'full' | 'box-only' | 'no-effects' }> = ({ gift, selected = false, onSelect, animationsEnabled = true, quality, benchmarkMode = 'full' }) => {
+const PremiumPresent: React.FC<{ gift: PremiumGiftData; selected?: boolean; onSelect?: (gift: PremiumGiftData) => void; animationsEnabled?: boolean; quality: PerformanceQuality; benchmarkMode?: PremiumBenchmarkMode }> = ({ gift, selected = false, onSelect, animationsEnabled = true, quality, benchmarkMode = 'full' }) => {
   const fallbackTexture = useGiftTexture('#0f8f54', 'checkers');
   const [publishedTexture, setPublishedTexture] = useState<THREE.Texture | null>(null);
   const transform = getPremiumGiftTransform(gift.position_index, gift.layout_version);
@@ -280,22 +281,26 @@ const PremiumPresent: React.FC<{ gift: PremiumGiftData; selected?: boolean; onSe
   }, [benchmarkMode, gift.texture_url]);
   const ribbon = gift.gift_style === 'romantic' ? '#e94b68' : gift.gift_style === 'magic' ? '#9f7aea' : '#FFD700';
   const magical = isMagicGift(gift.product_code);
-  const auxiliaryEffects = benchmarkMode === 'full';
+  const auxiliaryEffects = benchmarkMode !== 'no-effects' && benchmarkMode !== 'box-only';
+  const showLight = auxiliaryEffects && benchmarkMode !== 'no-light';
+  const showGroundGlow = auxiliaryEffects && benchmarkMode !== 'no-ground-glow';
+  const showHalo = auxiliaryEffects && benchmarkMode !== 'no-halo';
+  const showMagic = auxiliaryEffects && benchmarkMode !== 'no-magic';
   return (
     <group position={transform.position} rotation={transform.rotation} scale={getPremiumGiftScale(gift.product_code, selected)}
       onClick={(event) => { event.stopPropagation(); onSelect?.(gift); }}
       onPointerOver={(event) => { event.stopPropagation(); document.body.style.cursor = 'pointer'; }}
       onPointerOut={() => { document.body.style.cursor = 'default'; }}>
-      {auxiliaryEffects && <pointLight position={[0, 1.1, 0.4]} color="#ffe19a" intensity={0.22} distance={2.8} decay={2} />}
-      {auxiliaryEffects && <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+      {showLight && <pointLight position={[0, 1.1, 0.4]} color="#ffe19a" intensity={0.22} distance={2.8} decay={2} />}
+      {showGroundGlow && <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
         <ringGeometry args={[0.86, 1.06, 32]} />
         <meshBasicMaterial color="#e7c15a" transparent opacity={0.06} depthWrite={false} />
       </mesh>}
       {benchmarkMode === 'box-only'
         ? <PremiumGiftGeometryBenchmark />
         : <GiftBoxModel texture={publishedTexture ?? fallbackTexture} ribbonColor={ribbon} magic={magical} />}
-      {auxiliaryEffects && magical && <MagicGiftEffect quality={quality} reducedMotion={!animationsEnabled} />}
-      {auxiliaryEffects && selected && <SelectionHalo
+      {showMagic && magical && <MagicGiftEffect quality={quality} reducedMotion={!animationsEnabled} />}
+      {showHalo && selected && <SelectionHalo
         radius={magical ? PREMIUM_GIFT_HALO_RADIUS / 1.18 : PREMIUM_GIFT_HALO_RADIUS}
         position={[0, 0.56, -0.08]}
         animated={animationsEnabled}

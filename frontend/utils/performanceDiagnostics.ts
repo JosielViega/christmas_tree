@@ -27,9 +27,20 @@ export const DIAGNOSTIC_ISOLATIONS = [
   { value: 'no-foliage', label: 'Sem folhagem', implementation: 'Desmonta TreeMesh e suspende sua atualização por quadro.' },
   { value: 'tree-only', label: 'Somente árvore essencial', implementation: 'Mantém somente TreeMesh e a iluminação necessária; desmonta cenário, decorações e itens sociais.' },
   { value: 'opaque-foliage', label: 'Folhagem opaca simplificada', implementation: 'Mantém a geometria e troca apenas o material externo por MeshBasicMaterial opaco, sem textura.' },
+  { value: 'foliage-unlit-textured', label: 'Folhagem: textura sem iluminação', implementation: 'Mantém textura, cores, geometria, faces e profundidade; troca somente MeshStandardMaterial por MeshBasicMaterial.' },
+  { value: 'foliage-lambert', label: 'Folhagem: iluminação Lambert', implementation: 'Mantém textura, cores, geometria, faces e profundidade; troca somente o shader PBR por MeshLambertMaterial.' },
+  { value: 'foliage-no-texture', label: 'Folhagem: material original sem textura', implementation: 'Mantém MeshStandardMaterial, iluminação, cores, faces e profundidade; remove somente o mapa procedural de nervuras.' },
+  { value: 'foliage-front-side', label: 'Folhagem: somente face frontal', implementation: 'Mantém o material original e altera somente DoubleSide para FrontSide nos perfis Equilibrado e Econômico.' },
+  { value: 'foliage-no-depth-write', label: 'Folhagem: sem escrita de profundidade', implementation: 'Mantém o material original e desliga somente depthWrite; variante diagnóstica sujeita a falhas de ordenação.' },
+  { value: 'premium-no-light', label: 'Premium: sem luz pontual', implementation: 'Mantém caixas, texturas, laços, disco, halo e partículas; remove somente a point light de cada presente premium.' },
+  { value: 'premium-no-ground-glow', label: 'Premium: sem disco no chão', implementation: 'Mantém caixas, texturas, laços, luzes, halo e partículas; remove somente o anel transparente no chão.' },
+  { value: 'premium-no-halo', label: 'Premium: sem halo de seleção', implementation: 'Mantém todos os recursos premium, exceto o halo do presente selecionado.' },
+  { value: 'premium-no-magic', label: 'Premium: sem partículas mágicas', implementation: 'Mantém caixas, texturas, laços, luzes, disco e halo; remove somente as partículas do Presente Mágico.' },
 ] as const;
 
 export type DiagnosticIsolation = (typeof DIAGNOSTIC_ISOLATIONS)[number]['value'];
+export type LeafBenchmarkMode = 'original' | 'opaque' | 'unlit-textured' | 'lambert' | 'no-texture' | 'front-side' | 'no-depth-write';
+export type PremiumBenchmarkMode = 'full' | 'box-only' | 'no-effects' | 'no-light' | 'no-ground-glow' | 'no-halo' | 'no-magic';
 
 export interface DiagnosticIsolationVisibility {
   stars: boolean;
@@ -40,8 +51,8 @@ export interface DiagnosticIsolationVisibility {
   photos: boolean;
   socialOrnaments: boolean;
   foliage: boolean;
-  simplifiedFoliageMaterial: boolean;
-  premiumBenchmarkMode: 'full' | 'box-only' | 'no-effects';
+  leafBenchmarkMode: LeafBenchmarkMode;
+  premiumBenchmarkMode: PremiumBenchmarkMode;
 }
 
 export const getDiagnosticIsolationVisibility = (isolation: DiagnosticIsolation): DiagnosticIsolationVisibility => {
@@ -54,7 +65,7 @@ export const getDiagnosticIsolationVisibility = (isolation: DiagnosticIsolation)
     photos: true,
     socialOrnaments: true,
     foliage: true,
-    simplifiedFoliageMaterial: false,
+    leafBenchmarkMode: 'original',
     premiumBenchmarkMode: 'full',
   };
   if (isolation === 'no-stars') return { ...full, stars: false };
@@ -65,7 +76,16 @@ export const getDiagnosticIsolationVisibility = (isolation: DiagnosticIsolation)
   if (isolation === 'no-photos') return { ...full, photos: false };
   if (isolation === 'no-social') return { ...full, socialOrnaments: false };
   if (isolation === 'no-foliage') return { ...full, foliage: false };
-  if (isolation === 'opaque-foliage') return { ...full, simplifiedFoliageMaterial: true };
+  if (isolation === 'opaque-foliage') return { ...full, leafBenchmarkMode: 'opaque' };
+  if (isolation === 'foliage-unlit-textured') return { ...full, leafBenchmarkMode: 'unlit-textured' };
+  if (isolation === 'foliage-lambert') return { ...full, leafBenchmarkMode: 'lambert' };
+  if (isolation === 'foliage-no-texture') return { ...full, leafBenchmarkMode: 'no-texture' };
+  if (isolation === 'foliage-front-side') return { ...full, leafBenchmarkMode: 'front-side' };
+  if (isolation === 'foliage-no-depth-write') return { ...full, leafBenchmarkMode: 'no-depth-write' };
+  if (isolation === 'premium-no-light') return { ...full, premiumBenchmarkMode: 'no-light' };
+  if (isolation === 'premium-no-ground-glow') return { ...full, premiumBenchmarkMode: 'no-ground-glow' };
+  if (isolation === 'premium-no-halo') return { ...full, premiumBenchmarkMode: 'no-halo' };
+  if (isolation === 'premium-no-magic') return { ...full, premiumBenchmarkMode: 'no-magic' };
   if (isolation === 'tree-only') {
     return {
       ...full,

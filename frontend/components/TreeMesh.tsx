@@ -6,6 +6,7 @@ import { PhotoData } from '../types';
 import { getMemorySlot } from '../utils/math';
 import { markStartup, measureStartup } from '../utils/startup';
 import { getLeafMaterialProfile, type LeafDetail } from '../utils/performance';
+import type { LeafBenchmarkMode } from '../utils/performanceDiagnostics';
 
 const memoryCenters = Array.from({ length: 6 }, (_, index) => {
   const slot = getMemorySlot(index);
@@ -76,7 +77,7 @@ interface TreeMeshProps {
   particleCount?: number;
   leafDetail?: LeafDetail;
   animationsEnabled?: boolean;
-  benchmarkOpaqueMaterial?: boolean;
+  benchmarkMode?: LeafBenchmarkMode;
 }
 
 const TreeMesh: React.FC<TreeMeshProps> = ({
@@ -85,7 +86,7 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
   particleCount = TREE_CONFIG.PARTICLE_COUNT,
   leafDetail = 'full',
   animationsEnabled = true,
-  benchmarkOpaqueMaterial = false,
+  benchmarkMode = 'original',
 }) => {
   const innerMeshRef = useRef<THREE.InstancedMesh>(null);
   const outerMeshRef = useRef<THREE.InstancedMesh>(null);
@@ -356,15 +357,17 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
 
       {/* Outer layers with leaf shapes */}
       <instancedMesh ref={outerMeshRef} args={[leafGeometry, undefined, outerParticles.length]}>
-        {benchmarkOpaqueMaterial
-          ? <meshBasicMaterial color="#2d7f43" side={THREE.FrontSide} />
-          : <meshStandardMaterial
-              map={leafTexture}
+        {benchmarkMode === 'opaque' && <meshBasicMaterial key={benchmarkMode} color="#2d7f43" side={THREE.FrontSide} />}
+        {benchmarkMode === 'unlit-textured' && <meshBasicMaterial key={benchmarkMode} map={leafTexture} side={leafDetail === 'full' ? THREE.FrontSide : THREE.DoubleSide} />}
+        {benchmarkMode === 'lambert' && <meshLambertMaterial key={benchmarkMode} map={leafTexture} side={leafDetail === 'full' ? THREE.FrontSide : THREE.DoubleSide} />}
+        {!['opaque', 'unlit-textured', 'lambert'].includes(benchmarkMode) && <meshStandardMaterial key={benchmarkMode}
+              map={benchmarkMode === 'no-texture' ? null : leafTexture}
               roughness={leafMaterial.roughness}
               metalness={leafMaterial.metalness}
               emissive={leafMaterial.emissive}
               emissiveIntensity={leafMaterial.emissiveIntensity}
-              side={leafDetail === 'full' ? THREE.FrontSide : THREE.DoubleSide}
+              side={benchmarkMode === 'front-side' || leafDetail === 'full' ? THREE.FrontSide : THREE.DoubleSide}
+              depthWrite={benchmarkMode !== 'no-depth-write'}
             />}
       </instancedMesh>
     </group>

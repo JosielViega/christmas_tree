@@ -101,7 +101,16 @@ test('isolation presets remove only the declared render groups and restore the f
   assert.equal(getDiagnosticIsolationVisibility('no-photos').photos, false);
   assert.equal(getDiagnosticIsolationVisibility('no-social').socialOrnaments, false);
   assert.equal(getDiagnosticIsolationVisibility('no-foliage').foliage, false);
-  assert.equal(getDiagnosticIsolationVisibility('opaque-foliage').simplifiedFoliageMaterial, true);
+  assert.equal(getDiagnosticIsolationVisibility('opaque-foliage').leafBenchmarkMode, 'opaque');
+  assert.equal(getDiagnosticIsolationVisibility('foliage-unlit-textured').leafBenchmarkMode, 'unlit-textured');
+  assert.equal(getDiagnosticIsolationVisibility('foliage-lambert').leafBenchmarkMode, 'lambert');
+  assert.equal(getDiagnosticIsolationVisibility('foliage-no-texture').leafBenchmarkMode, 'no-texture');
+  assert.equal(getDiagnosticIsolationVisibility('foliage-front-side').leafBenchmarkMode, 'front-side');
+  assert.equal(getDiagnosticIsolationVisibility('foliage-no-depth-write').leafBenchmarkMode, 'no-depth-write');
+  assert.equal(getDiagnosticIsolationVisibility('premium-no-light').premiumBenchmarkMode, 'no-light');
+  assert.equal(getDiagnosticIsolationVisibility('premium-no-ground-glow').premiumBenchmarkMode, 'no-ground-glow');
+  assert.equal(getDiagnosticIsolationVisibility('premium-no-halo').premiumBenchmarkMode, 'no-halo');
+  assert.equal(getDiagnosticIsolationVisibility('premium-no-magic').premiumBenchmarkMode, 'no-magic');
   assert.deepEqual(getDiagnosticIsolationVisibility('full'), complete);
 });
 
@@ -121,9 +130,23 @@ test('premium isolation can avoid private texture requests and auxiliary render 
   const presents = readFileSync(new URL('../components/Presents.tsx', import.meta.url), 'utf8');
   assert.match(presents, /if \(benchmarkMode === 'box-only'\) return;/);
   assert.match(presents, /benchmarkMode === 'box-only'[\s\S]*PremiumGiftGeometryBenchmark/);
-  assert.match(presents, /auxiliaryEffects && magical && <MagicGiftEffect/);
-  assert.match(presents, /auxiliaryEffects && selected && <SelectionHalo/);
+  assert.match(presents, /showMagic && magical && <MagicGiftEffect/);
+  assert.match(presents, /showHalo && selected && <SelectionHalo/);
+  assert.match(presents, /showLight && <pointLight/);
+  assert.match(presents, /showGroundGlow && <mesh/);
   assert.doesNotMatch(presents, /fetch\(|localStorage|sessionStorage/);
+});
+
+test('foliage variants isolate one material property while leaving production defaults intact', () => {
+  const tree = readFileSync(new URL('../components/TreeMesh.tsx', import.meta.url), 'utf8');
+  assert.match(tree, /benchmarkMode = 'original'/);
+  assert.match(tree, /benchmarkMode === 'unlit-textured'.*meshBasicMaterial/s);
+  assert.match(tree, /benchmarkMode === 'lambert'.*meshLambertMaterial/s);
+  assert.match(tree, /benchmarkMode === 'no-texture' \? null : leafTexture/);
+  assert.match(tree, /benchmarkMode === 'front-side'.*THREE\.FrontSide/s);
+  assert.match(tree, /depthWrite=\{benchmarkMode !== 'no-depth-write'\}/);
+  assert.match(tree, /meshStandardMaterial key=\{benchmarkMode\}/);
+  assert.doesNotMatch(tree, /alphaTest|alphaToCoverage|transparent=\{true\}/);
 });
 
 test('limited browser identity never copies the complete user agent', () => {
