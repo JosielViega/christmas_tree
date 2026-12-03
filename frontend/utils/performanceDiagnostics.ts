@@ -34,6 +34,11 @@ export const DIAGNOSTIC_ISOLATIONS = [
   { value: 'economy-foliage-3', label: 'ECO-3 — Variação visual em camadas', implementation: 'Mantém o orçamento geométrico e aplica variações pré-calculadas de cor, escala e orientação.' },
   { value: 'economy-foliage-4-10', label: 'ECO-4A — Densidade +10%', implementation: 'Referência K com 5.500 instâncias; mesma geometria e material compartilhados.' },
   { value: 'economy-foliage-4-20', label: 'ECO-4B — Densidade +20%', implementation: 'Limite experimental com 6.000 instâncias; mesma geometria e material compartilhados.' },
+  { value: 'hollow-shell-0', label: 'CASCA-0 — Referência ECO-0', implementation: 'Referência K atual com 5.000 instâncias e distribuição volumétrica original, sem alterações.' },
+  { value: 'hollow-shell-1', label: 'CASCA-1 — Casca completa', implementation: '5.000 instâncias em duas camadas externas determinísticas; o centro permanece vazio.' },
+  { value: 'hollow-shell-2', label: 'CASCA-2 — Casca otimizada', implementation: '4.250 instâncias (-15%) nas mesmas duas camadas externas.' },
+  { value: 'hollow-shell-3', label: 'CASCA-3 — Casca econômica', implementation: '3.500 instâncias (-30%) nas mesmas duas camadas externas.' },
+  { value: 'hollow-shell-4', label: 'CASCA-4 — Cobertura refinada', implementation: '4.250 instâncias com camadas sobrepostas e orientação pré-calculada; quantidade provisória, pendente de medição Android.' },
   { value: 'no-stars', label: 'Sem céu estrelado', implementation: 'Desmonta Stars; renderização e atualização são suspensas.' },
   { value: 'no-ambient', label: 'Sem partículas/ambiente', implementation: 'Desmonta neve, trenó, estrela cadente e Sparkles; renderização e useFrame são suspensos.' },
   { value: 'no-premium-gifts', label: 'Sem presentes premium', implementation: 'Desmonta somente presentes publicados; caixas decorativas permanecem.' },
@@ -80,6 +85,11 @@ const ECONOMY_FOLIAGE_ISOLATIONS = new Set<DiagnosticIsolation>([
   'economy-foliage-3',
   'economy-foliage-4-10',
   'economy-foliage-4-20',
+  'hollow-shell-0',
+  'hollow-shell-1',
+  'hollow-shell-2',
+  'hollow-shell-3',
+  'hollow-shell-4',
 ]);
 
 export const isEconomyFoliageIsolation = (isolation: DiagnosticIsolation): boolean => (
@@ -117,6 +127,11 @@ export const getDiagnosticIsolationVisibility = (isolation: DiagnosticIsolation)
   if (isolation === 'economy-foliage-3') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'eco-3' };
   if (isolation === 'economy-foliage-4-10') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'eco-4-10' };
   if (isolation === 'economy-foliage-4-20') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'eco-4-20' };
+  if (isolation === 'hollow-shell-0') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'eco-0' };
+  if (isolation === 'hollow-shell-1') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'shell-1' };
+  if (isolation === 'hollow-shell-2') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'shell-2' };
+  if (isolation === 'hollow-shell-3') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'shell-3' };
+  if (isolation === 'hollow-shell-4') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'shell-4' };
   if (isolation === 'no-ambient') return { ...full, ambientEffects: false };
   if (isolation === 'no-premium-gifts') return { ...full, premiumGifts: false };
   if (isolation === 'premium-box-only') return { ...full, premiumBenchmarkMode: 'box-only' };

@@ -9,6 +9,7 @@ import { getLeafMaterialProfile, type LeafDetail } from '../utils/performance';
 import type { LeafBenchmarkMode } from '../utils/performanceDiagnostics';
 import {
   getEconomyFoliageExperimentConfig,
+  getHollowShellFoliageSample,
   getStratifiedFoliageSample,
   type EconomyFoliageExperiment,
 } from '../utils/economyFoliage';
@@ -230,18 +231,30 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
       let collides = true;
 
       while (collides && attempts < 10) {
+        const shellSample = economyExperiment.hollowShell
+          ? getHollowShellFoliageSample(i, attempts, effectiveParticleCount, economyExperiment.coverageRefinement)
+          : null;
+        if (shellSample) {
+          // Preserve the original seeded sequence for wobble, color and scale.
+          // CASCA replaces only the three position samples at this point.
+          random();
+          random();
+          random();
+        }
         const stratified = economyExperiment.stratifiedDistribution
           ? getStratifiedFoliageSample(i, attempts, effectiveParticleCount)
           : null;
-        const rawRandom = stratified?.heightUnit ?? random();
+        const rawRandom = shellSample?.heightUnit ?? stratified?.heightUnit ?? random();
         // Higher exponent (1.5) biases more particles towards the bottom (yNorm near 0)
         yNorm = Math.pow(rawRandom, 1.5);
 
         y = (yNorm * TREE_CONFIG.HEIGHT) - (TREE_CONFIG.HEIGHT / 2);
         rMax = TREE_CONFIG.RADIUS_BOTTOM * (1 - yNorm);
 
-        r = Math.sqrt(random()) * rMax;
-        const theta = stratified?.angle ?? random() * Math.PI * 2;
+        r = shellSample
+          ? shellSample.radialFraction * rMax
+          : Math.sqrt(random()) * rMax;
+        const theta = shellSample?.angle ?? stratified?.angle ?? random() * Math.PI * 2;
 
         x = r * Math.cos(theta);
         z = r * Math.sin(theta);
@@ -265,7 +278,9 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
       // Determine if it's an outer particle (heart) or inner (simple shape)
       // Thicker heart layer at the bottom (up to 25% of radius) tapering to 15% at the top
       const outerThreshold = 0.85 - (1 - yNorm) * 0.1;
-      const isOuter = r > rMax * outerThreshold;
+      const isOuter = economyExperiment.hollowShell
+        ? i % 10 < 7
+        : r > rMax * outerThreshold;
 
       // Calculate orientation
       const posVec = new THREE.Vector3(x, y, z);
@@ -294,6 +309,14 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
           -0.08 * (1 - yNorm),
           layerDirection * 0.11,
           (random() - 0.5) * 0.14,
+        )));
+      }
+      if (economyExperiment.coverageRefinement) {
+        const layerDirection = Math.floor(yNorm * 14) % 2 === 0 ? 1 : -1;
+        quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(
+          -0.06 * (1 - yNorm),
+          layerDirection * 0.085,
+          (i % 5 - 2) * 0.018,
         )));
       }
 
@@ -352,7 +375,7 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
     markStartup('geometry_ready');
     measureStartup('tree-geometry', 'geometry_start', 'geometry_ready');
     return { innerParticles: inner, outerParticles: outer };
-  }, [economyExperiment.branchOrientation, economyExperiment.layeredVariation, economyExperiment.stratifiedDistribution, effectiveParticleCount]);
+  }, [economyExperiment.branchOrientation, economyExperiment.coverageRefinement, economyExperiment.hollowShell, economyExperiment.layeredVariation, economyExperiment.stratifiedDistribution, effectiveParticleCount]);
 
   useFrame((state, delta) => {
     const updateMesh = (mesh: THREE.InstancedMesh | null, particles: any[]) => {
@@ -441,6 +464,8 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
       });
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingBox();
+      mesh.computeBoundingSphere();
     };
 
     setupMesh(innerMeshRef.current, innerParticles);

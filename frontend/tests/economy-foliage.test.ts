@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   getEconomyFoliageExperimentConfig,
+  getHollowShellFoliageSample,
   getStratifiedFoliageSample,
 } from '../utils/economyFoliage.ts';
 import {
@@ -18,6 +19,8 @@ test('ECO variants keep K material and expose bounded geometry budgets', () => {
     branchLeafShape: false,
     branchOrientation: false,
     layeredVariation: false,
+    hollowShell: false,
+    coverageRefinement: false,
   });
   assert.equal(getEconomyFoliageExperimentConfig('eco-1').densityScale, 1);
   assert.equal(getEconomyFoliageExperimentConfig('eco-2').densityScale, 1);
@@ -40,6 +43,29 @@ test('ECO variants keep K material and expose bounded geometry budgets', () => {
   }
 });
 
+test('CASCA variants keep K, use exact budgets and stay economy-only', () => {
+  const expected = [
+    ['hollow-shell-0', 'eco-0', 1],
+    ['hollow-shell-1', 'shell-1', 1],
+    ['hollow-shell-2', 'shell-2', 0.85],
+    ['hollow-shell-3', 'shell-3', 0.7],
+    ['hollow-shell-4', 'shell-4', 0.85],
+  ] as const;
+
+  for (const [isolation, experiment, densityScale] of expected) {
+    const rendering = getDiagnosticIsolationVisibility(isolation);
+    assert.equal(rendering.leafBenchmarkMode, 'lambert-environment-diffuse');
+    assert.equal(rendering.premiumBenchmarkMode, 'emissive-lighting');
+    assert.equal(rendering.economyFoliageExperiment, experiment);
+    assert.equal(isEconomyFoliageIsolation(isolation), true);
+    assert.equal(getEconomyFoliageExperimentConfig(experiment).densityScale, densityScale);
+  }
+
+  assert.equal(resolveSceneRenderingVisibility('balanced', true, 'hollow-shell-2').economyFoliageExperiment, 'eco-0');
+  assert.equal(resolveSceneRenderingVisibility('high', true, 'hollow-shell-2').economyFoliageExperiment, 'eco-0');
+  assert.equal(resolveSceneRenderingVisibility('economy', false, 'hollow-shell-2').economyFoliageExperiment, 'eco-0');
+});
+
 test('stratified distribution is deterministic, bounded and varies by retry', () => {
   const first = getStratifiedFoliageSample(42, 0, 5_000);
   const repeated = getStratifiedFoliageSample(42, 0, 5_000);
@@ -49,6 +75,43 @@ test('stratified distribution is deterministic, bounded and varies by retry', ()
   for (const sample of [first, retry]) {
     assert.ok(sample.heightUnit >= 0 && sample.heightUnit < 1);
     assert.ok(sample.angle >= 0 && sample.angle < Math.PI * 2);
+  }
+});
+
+test('hollow shell is deterministic, finite and leaves the radial core empty', () => {
+  const samples = Array.from({ length: 5_000 }, (_, index) => (
+    getHollowShellFoliageSample(index, 0, 5_000)
+  ));
+  assert.deepEqual(samples[42], getHollowShellFoliageSample(42, 0, 5_000));
+  assert.notDeepEqual(samples[42], getHollowShellFoliageSample(42, 1, 5_000));
+  assert.equal(samples.filter((sample) => sample.outerLayer).length, 3_500);
+  assert.equal(samples.filter((sample) => !sample.outerLayer).length, 1_500);
+
+  for (const sample of samples) {
+    assert.ok(Number.isFinite(sample.heightUnit));
+    assert.ok(Number.isFinite(sample.angle));
+    assert.ok(Number.isFinite(sample.radialFraction));
+    assert.ok(sample.heightUnit >= 0 && sample.heightUnit < 1);
+    assert.ok(sample.angle >= 0 && sample.angle < Math.PI * 2);
+    assert.ok(sample.radialFraction >= 0.68 && sample.radialFraction <= 1.025);
+  }
+});
+
+test('CASCA instance budgets and layer counts are exact', () => {
+  const budgets = [
+    ['shell-1', 5_000, 3_500, 1_500],
+    ['shell-2', 4_250, 2_975, 1_275],
+    ['shell-3', 3_500, 2_450, 1_050],
+    ['shell-4', 4_250, 2_975, 1_275],
+  ] as const;
+  for (const [experiment, total, outer, inner] of budgets) {
+    const config = getEconomyFoliageExperimentConfig(experiment);
+    assert.equal(Math.round(5_000 * config.densityScale), total);
+    const samples = Array.from({ length: total }, (_, index) => (
+      getHollowShellFoliageSample(index, 0, total, config.coverageRefinement)
+    ));
+    assert.equal(samples.filter((sample) => sample.outerLayer).length, outer);
+    assert.equal(samples.filter((sample) => !sample.outerLayer).length, inner);
   }
 });
 
@@ -80,6 +143,9 @@ test('experiments reuse instancing, do not allocate per frame and preserve scene
   assert.match(tree, /<instancedMesh ref=\{innerMeshRef\}/);
   assert.match(tree, /<instancedMesh ref=\{outerMeshRef\}/);
   assert.match(tree, /getStratifiedFoliageSample\(i, attempts, effectiveParticleCount\)/);
+  assert.match(tree, /getHollowShellFoliageSample\(i, attempts, effectiveParticleCount, economyExperiment\.coverageRefinement\)/);
+  assert.match(tree, /mesh\.computeBoundingBox\(\)/);
+  assert.match(tree, /mesh\.computeBoundingSphere\(\)/);
   assert.doesNotMatch(tree, /useFrame\([\s\S]*getEconomyFoliageExperimentConfig/);
   assert.match(scene, /economyFoliageExperiment=\{isolationVisibility\.economyFoliageExperiment\}/);
   assert.match(scene, /<Presents[\s\S]*premiumGifts=\{premiumGifts\}/);
