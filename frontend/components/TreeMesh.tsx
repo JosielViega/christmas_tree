@@ -7,6 +7,7 @@ import { getMemorySlot } from '../utils/math';
 import { markStartup, measureStartup } from '../utils/startup';
 import { getLeafMaterialProfile, type LeafDetail } from '../utils/performance';
 import type { LeafBenchmarkMode } from '../utils/performanceDiagnostics';
+import { createLeafGeometry, type BalancedLeafGeometryExperiment } from '../utils/leafGeometry';
 import {
   getEconomyFoliageExperimentConfig,
   getHollowShellFoliageSample,
@@ -141,6 +142,7 @@ interface TreeMeshProps {
   animationsEnabled?: boolean;
   benchmarkMode?: LeafBenchmarkMode;
   economyFoliageExperiment?: EconomyFoliageExperiment;
+  leafGeometryExperiment?: BalancedLeafGeometryExperiment;
 }
 
 const TreeMesh: React.FC<TreeMeshProps> = ({
@@ -151,6 +153,7 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
   animationsEnabled = true,
   benchmarkMode = 'original',
   economyFoliageExperiment = 'eco-0',
+  leafGeometryExperiment = 'geo-124',
 }) => {
   const innerMeshRef = useRef<THREE.InstancedMesh>(null);
   const outerMeshRef = useRef<THREE.InstancedMesh>(null);
@@ -163,52 +166,8 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
   const effectiveParticleCount = Math.round(particleCount * economyExperiment.densityScale);
 
   const leafGeometry = useMemo(() => {
-    const shape = new THREE.Shape();
-    const leafWidth = leafDetail === 'flat' && economyExperiment.branchLeafShape ? 0.9 : 0.8;
-    const upperControlY = leafDetail === 'flat' && economyExperiment.branchLeafShape ? 0.78 : 0.8;
-    const lowerControlY = leafDetail === 'flat' && economyExperiment.branchLeafShape ? -0.38 : -0.4;
-    // Define a stylized leaf shape (pointy at both ends, wider in the middle)
-    shape.moveTo(0, 1.6); // Top tip
-    shape.bezierCurveTo(leafWidth, upperControlY, leafWidth, lowerControlY, 0, -1.2); // Right side
-    shape.bezierCurveTo(-leafWidth, lowerControlY, -leafWidth, upperControlY, 0, 1.6); // Left side
-
-    const geo = leafDetail === 'flat'
-      ? new THREE.ShapeGeometry(shape, 6)
-      : new THREE.ExtrudeGeometry(shape, {
-          depth: 0.2,
-          bevelEnabled: true,
-          bevelSegments: leafDetail === 'reduced' ? 1 : 3,
-          curveSegments: leafDetail === 'reduced' ? 8 : 12,
-          steps: 1,
-          bevelSize: 0.1,
-          bevelThickness: 0.05,
-        });
-    geo.center();
-
-    // Normalize UVs for the front/back faces to fit the texture perfectly
-    const pos = geo.attributes.position;
-    const uv = geo.attributes.uv;
-    const min = new THREE.Vector2(Infinity, Infinity);
-    const max = new THREE.Vector2(-Infinity, -Infinity);
-
-    for (let i = 0; i < pos.count; i++) {
-      min.x = Math.min(min.x, pos.getX(i));
-      min.y = Math.min(min.y, pos.getY(i));
-      max.x = Math.max(max.x, pos.getX(i));
-      max.y = Math.max(max.y, pos.getY(i));
-    }
-
-    const range = new THREE.Vector2().subVectors(max, min);
-    for (let i = 0; i < uv.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      // Map X/Y positions to 0-1 UV range
-      uv.setXY(i, (x - min.x) / range.x, (y - min.y) / range.y);
-    }
-    uv.needsUpdate = true;
-
-    return geo;
-  }, [economyExperiment.branchLeafShape, leafDetail]);
+    return createLeafGeometry(leafDetail, economyExperiment.branchLeafShape, leafGeometryExperiment);
+  }, [economyExperiment.branchLeafShape, leafDetail, leafGeometryExperiment]);
   useEffect(() => () => leafGeometry.dispose(), [leafGeometry]);
   const leafMaterial = getLeafMaterialProfile(leafDetail);
   const isLambertBenchmark = ['lambert', 'lambert-front-side', 'lambert-emissive', 'lambert-color'].includes(benchmarkMode);

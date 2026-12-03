@@ -187,10 +187,11 @@ test('experiments reuse instancing, do not allocate per frame and preserve scene
   const tree = readFileSync(new URL('../components/TreeMesh.tsx', import.meta.url), 'utf8');
   const scene = readFileSync(new URL('../components/Scene.tsx', import.meta.url), 'utf8');
   const panel = readFileSync(new URL('../components/PerformanceDiagnostics.tsx', import.meta.url), 'utf8');
+  const leafGeometry = readFileSync(new URL('../utils/leafGeometry.ts', import.meta.url), 'utf8');
 
   assert.match(tree, /effectiveParticleCount = Math\.round\(particleCount \* economyExperiment\.densityScale\)/);
-  assert.match(tree, /branchLeafShape \? 0\.78 : 0\.8/);
-  assert.match(tree, /branchLeafShape \? -0\.38 : -0\.4/);
+  assert.match(leafGeometry, /branchLeafShape \? 0\.78 : 0\.8/);
+  assert.match(leafGeometry, /branchLeafShape \? -0\.38 : -0\.4/);
   assert.match(tree, /<instancedMesh ref=\{innerMeshRef\}/);
   assert.match(tree, /<instancedMesh ref=\{outerMeshRef\}/);
   assert.match(tree, /getStratifiedFoliageSample\(i, attempts, effectiveParticleCount\)/);

@@ -1,6 +1,7 @@
 import type { PerformanceQuality } from './performance.ts';
 import { summarizeFrameTimes } from './performance.ts';
 import type { EconomyFoliageExperiment } from './economyFoliage.ts';
+import type { BalancedLeafGeometryExperiment } from './leafGeometry.ts';
 
 export const DIAGNOSTIC_SAMPLE_DURATION_MS = 20_000;
 export const DIAGNOSTIC_ROLLING_CAPACITY = 360;
@@ -44,6 +45,12 @@ export const DIAGNOSTIC_ISOLATIONS = [
   { value: 'balanced-shell-2', label: 'BAL-CASCA-2 — Casca otimizada', implementation: '6.800 instâncias reduced (-15%) nas duas camadas externas.' },
   { value: 'balanced-shell-3', label: 'BAL-CASCA-3 — Casca econômica', implementation: '5.600 instâncias reduced (-30%) nas duas camadas externas.' },
   { value: 'balanced-shell-4', label: 'BAL-CASCA-4 — Cobertura refinada', implementation: '6.800 instâncias reduced com sobreposição e orientação pré-calculadas; exclusivamente diagnóstica.' },
+  { value: 'balanced-geo-0', label: 'BAL-GEO-0 — Referência original', implementation: 'Referência BAL-CASCA-0: 8.000 instâncias, distribuição volumétrica e folha externa original de 124 triângulos.' },
+  { value: 'balanced-geo-1', label: 'BAL-GEO-1 — CASCA-3 / GEO-124', implementation: 'Distribuição BAL-CASCA-3 com 5.600 instâncias e folha externa original de 124 triângulos.' },
+  { value: 'balanced-geo-2', label: 'BAL-GEO-2 — CASCA-3 / GEO-96', implementation: 'Mesma distribuição e 5.600 instâncias de BAL-GEO-1; folha conservadora com 92 triângulos efetivos.' },
+  { value: 'balanced-geo-3', label: 'BAL-GEO-3 — CASCA-3 / GEO-80', implementation: 'Mesma distribuição e 5.600 instâncias de BAL-GEO-1; folha intermediária com 76 triângulos efetivos.' },
+  { value: 'balanced-geo-4', label: 'BAL-GEO-4 — CASCA-3 / GEO-64', implementation: 'Mesma distribuição e 5.600 instâncias de BAL-GEO-1; folha agressiva com 60 triângulos efetivos.' },
+  { value: 'balanced-geo-5', label: 'BAL-GEO-5 — CASCA-2 / GEO-80', implementation: 'Distribuição BAL-CASCA-2 com 6.800 instâncias e folha intermediária de 76 triângulos efetivos.' },
   { value: 'no-stars', label: 'Sem céu estrelado', implementation: 'Desmonta Stars; renderização e atualização são suspensas.' },
   { value: 'no-ambient', label: 'Sem partículas/ambiente', implementation: 'Desmonta neve, trenó, estrela cadente e Sparkles; renderização e useFrame são suspensos.' },
   { value: 'no-premium-gifts', label: 'Sem presentes premium', implementation: 'Desmonta somente presentes publicados; caixas decorativas permanecem.' },
@@ -81,6 +88,7 @@ export interface DiagnosticIsolationVisibility {
   leafBenchmarkMode: LeafBenchmarkMode;
   premiumBenchmarkMode: PremiumBenchmarkMode;
   economyFoliageExperiment: EconomyFoliageExperiment;
+  leafGeometryExperiment: BalancedLeafGeometryExperiment;
 }
 
 const ECONOMY_FOLIAGE_ISOLATIONS = new Set<DiagnosticIsolation>([
@@ -107,6 +115,12 @@ const BALANCED_FOLIAGE_ISOLATIONS = new Set<DiagnosticIsolation>([
   'balanced-shell-2',
   'balanced-shell-3',
   'balanced-shell-4',
+  'balanced-geo-0',
+  'balanced-geo-1',
+  'balanced-geo-2',
+  'balanced-geo-3',
+  'balanced-geo-4',
+  'balanced-geo-5',
 ]);
 
 export const isBalancedFoliageIsolation = (isolation: DiagnosticIsolation): boolean => (
@@ -126,6 +140,7 @@ export const getDiagnosticIsolationVisibility = (isolation: DiagnosticIsolation)
     leafBenchmarkMode: 'original',
     premiumBenchmarkMode: 'full',
     economyFoliageExperiment: 'eco-0',
+    leafGeometryExperiment: 'geo-124',
   };
   if (isolation === 'no-stars') return { ...full, stars: false };
   if (isolation === 'candidate-lambert') return { ...full, leafBenchmarkMode: 'lambert' };
@@ -154,6 +169,12 @@ export const getDiagnosticIsolationVisibility = (isolation: DiagnosticIsolation)
   if (isolation === 'balanced-shell-2') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'balanced-shell-2' };
   if (isolation === 'balanced-shell-3') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'balanced-shell-3' };
   if (isolation === 'balanced-shell-4') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'balanced-shell-4' };
+  if (isolation === 'balanced-geo-0') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting' };
+  if (isolation === 'balanced-geo-1') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'balanced-shell-3' };
+  if (isolation === 'balanced-geo-2') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'balanced-shell-3', leafGeometryExperiment: 'geo-96' };
+  if (isolation === 'balanced-geo-3') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'balanced-shell-3', leafGeometryExperiment: 'geo-80' };
+  if (isolation === 'balanced-geo-4') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'balanced-shell-3', leafGeometryExperiment: 'geo-64' };
+  if (isolation === 'balanced-geo-5') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'balanced-shell-2', leafGeometryExperiment: 'geo-80' };
   if (isolation === 'no-ambient') return { ...full, ambientEffects: false };
   if (isolation === 'no-premium-gifts') return { ...full, premiumGifts: false };
   if (isolation === 'premium-box-only') return { ...full, premiumBenchmarkMode: 'box-only' };

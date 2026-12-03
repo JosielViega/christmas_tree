@@ -112,13 +112,15 @@ test('procedural transparent particles discard their rectangular backing pixels'
 
 test('mobile visual polish refines silhouettes without adding framebuffer antialiasing or post-processing', () => {
   const tree = readFileSync(new URL('../components/TreeMesh.tsx', import.meta.url), 'utf8');
+  const leafGeometry = readFileSync(new URL('../utils/leafGeometry.ts', import.meta.url), 'utf8');
   const spiral = readFileSync(new URL('../components/SpiralDecor.tsx', import.meta.url), 'utf8');
   const star = readFileSync(new URL('../components/Star.tsx', import.meta.url), 'utf8');
 
   assert.equal(getPerformanceBudget('balanced').maxDpr, 1.5);
   assert.equal(getPerformanceBudget('balanced').antialias, false);
   assert.equal(getPerformanceBudget('balanced').postProcessing, 'off');
-  assert.match(tree, /curveSegments: leafDetail === 'reduced' \? 8 : 12/);
+  assert.match(leafGeometry, /'geo-124': 8/);
+  assert.match(leafGeometry, /curveSegments: leafDetail === 'reduced' \? REDUCED_CURVE_SEGMENTS\[experiment\] : 12/);
   assert.match(tree, /metalness=\{leafMaterial\.metalness\}/);
   assert.match(tree, /leafDetail === 'full' \? THREE\.FrontSide : THREE\.DoubleSide/);
   assert.match(star, /metalness=\{0\.72\}/);
