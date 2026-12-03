@@ -227,13 +227,15 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
 
     for (let i = 0; i < effectiveParticleCount; i++) {
       let x = 0, y = 0, z = 0, yNorm = 0, r = 0, rMax = 0;
+      let shellOuterLayer = false;
       let attempts = 0;
       let collides = true;
 
       while (collides && attempts < 10) {
         const shellSample = economyExperiment.hollowShell
-          ? getHollowShellFoliageSample(i, attempts, effectiveParticleCount, economyExperiment.coverageRefinement)
+          ? getHollowShellFoliageSample(i, attempts, effectiveParticleCount, economyExperiment.coverageRefinement, economyExperiment.shellProfile)
           : null;
+        shellOuterLayer = shellSample?.outerLayer ?? false;
         if (shellSample) {
           // Preserve the original seeded sequence for wobble, color and scale.
           // CASCA replaces only the three position samples at this point.
@@ -279,7 +281,7 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
       // Thicker heart layer at the bottom (up to 25% of radius) tapering to 15% at the top
       const outerThreshold = 0.85 - (1 - yNorm) * 0.1;
       const isOuter = economyExperiment.hollowShell
-        ? i % 10 < 7
+        ? shellOuterLayer
         : r > rMax * outerThreshold;
 
       // Calculate orientation
@@ -375,7 +377,7 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
     markStartup('geometry_ready');
     measureStartup('tree-geometry', 'geometry_start', 'geometry_ready');
     return { innerParticles: inner, outerParticles: outer };
-  }, [economyExperiment.branchOrientation, economyExperiment.coverageRefinement, economyExperiment.hollowShell, economyExperiment.layeredVariation, economyExperiment.stratifiedDistribution, effectiveParticleCount]);
+  }, [economyExperiment.branchOrientation, economyExperiment.coverageRefinement, economyExperiment.hollowShell, economyExperiment.layeredVariation, economyExperiment.shellProfile, economyExperiment.stratifiedDistribution, effectiveParticleCount]);
 
   useFrame((state, delta) => {
     const updateMesh = (mesh: THREE.InstancedMesh | null, particles: any[]) => {

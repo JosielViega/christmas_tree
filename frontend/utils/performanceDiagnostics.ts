@@ -39,6 +39,11 @@ export const DIAGNOSTIC_ISOLATIONS = [
   { value: 'hollow-shell-2', label: 'CASCA-2 — Casca otimizada', implementation: '4.250 instâncias (-15%) nas mesmas duas camadas externas.' },
   { value: 'hollow-shell-3', label: 'CASCA-3 — Casca econômica', implementation: '3.500 instâncias (-30%) nas mesmas duas camadas externas.' },
   { value: 'hollow-shell-4', label: 'CASCA-4 — Cobertura refinada', implementation: '4.250 instâncias com camadas sobrepostas e orientação pré-calculada; quantidade provisória, pendente de medição Android.' },
+  { value: 'balanced-shell-0', label: 'BAL-CASCA-0 — Referência Equilibrada', implementation: 'Referência K atual com 8.000 instâncias, geometria reduced e distribuição volumétrica original.' },
+  { value: 'balanced-shell-1', label: 'BAL-CASCA-1 — Casca completa', implementation: '8.000 instâncias reduced em duas camadas externas próprias do Equilibrado; o centro permanece vazio.' },
+  { value: 'balanced-shell-2', label: 'BAL-CASCA-2 — Casca otimizada', implementation: '6.800 instâncias reduced (-15%) nas duas camadas externas.' },
+  { value: 'balanced-shell-3', label: 'BAL-CASCA-3 — Casca econômica', implementation: '5.600 instâncias reduced (-30%) nas duas camadas externas.' },
+  { value: 'balanced-shell-4', label: 'BAL-CASCA-4 — Cobertura refinada', implementation: '6.800 instâncias reduced com sobreposição e orientação pré-calculadas; exclusivamente diagnóstica.' },
   { value: 'no-stars', label: 'Sem céu estrelado', implementation: 'Desmonta Stars; renderização e atualização são suspensas.' },
   { value: 'no-ambient', label: 'Sem partículas/ambiente', implementation: 'Desmonta neve, trenó, estrela cadente e Sparkles; renderização e useFrame são suspensos.' },
   { value: 'no-premium-gifts', label: 'Sem presentes premium', implementation: 'Desmonta somente presentes publicados; caixas decorativas permanecem.' },
@@ -96,6 +101,18 @@ export const isEconomyFoliageIsolation = (isolation: DiagnosticIsolation): boole
   ECONOMY_FOLIAGE_ISOLATIONS.has(isolation)
 );
 
+const BALANCED_FOLIAGE_ISOLATIONS = new Set<DiagnosticIsolation>([
+  'balanced-shell-0',
+  'balanced-shell-1',
+  'balanced-shell-2',
+  'balanced-shell-3',
+  'balanced-shell-4',
+]);
+
+export const isBalancedFoliageIsolation = (isolation: DiagnosticIsolation): boolean => (
+  BALANCED_FOLIAGE_ISOLATIONS.has(isolation)
+);
+
 export const getDiagnosticIsolationVisibility = (isolation: DiagnosticIsolation): DiagnosticIsolationVisibility => {
   const full: DiagnosticIsolationVisibility = {
     stars: true,
@@ -132,6 +149,11 @@ export const getDiagnosticIsolationVisibility = (isolation: DiagnosticIsolation)
   if (isolation === 'hollow-shell-2') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'shell-2' };
   if (isolation === 'hollow-shell-3') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'shell-3' };
   if (isolation === 'hollow-shell-4') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'shell-4' };
+  if (isolation === 'balanced-shell-0') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'eco-0' };
+  if (isolation === 'balanced-shell-1') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'balanced-shell-1' };
+  if (isolation === 'balanced-shell-2') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'balanced-shell-2' };
+  if (isolation === 'balanced-shell-3') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'balanced-shell-3' };
+  if (isolation === 'balanced-shell-4') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'balanced-shell-4' };
   if (isolation === 'no-ambient') return { ...full, ambientEffects: false };
   if (isolation === 'no-premium-gifts') return { ...full, premiumGifts: false };
   if (isolation === 'premium-box-only') return { ...full, premiumBenchmarkMode: 'box-only' };

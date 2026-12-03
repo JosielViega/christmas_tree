@@ -8,6 +8,7 @@ import {
 } from '../utils/economyFoliage.ts';
 import {
   getDiagnosticIsolationVisibility,
+  isBalancedFoliageIsolation,
   isEconomyFoliageIsolation,
 } from '../utils/performanceDiagnostics.ts';
 import { resolveSceneRenderingVisibility } from '../utils/sceneRenderingPolicy.ts';
@@ -21,6 +22,7 @@ test('ECO variants keep K material and expose bounded geometry budgets', () => {
     layeredVariation: false,
     hollowShell: false,
     coverageRefinement: false,
+    shellProfile: 'economy',
   });
   assert.equal(getEconomyFoliageExperimentConfig('eco-1').densityScale, 1);
   assert.equal(getEconomyFoliageExperimentConfig('eco-2').densityScale, 1);
@@ -115,6 +117,55 @@ test('CASCA instance budgets and layer counts are exact', () => {
   }
 });
 
+test('BAL-CASCA variants are balanced-only and keep material K', () => {
+  const expected = [
+    ['balanced-shell-0', 'eco-0', 1],
+    ['balanced-shell-1', 'balanced-shell-1', 1],
+    ['balanced-shell-2', 'balanced-shell-2', 0.85],
+    ['balanced-shell-3', 'balanced-shell-3', 0.7],
+    ['balanced-shell-4', 'balanced-shell-4', 0.85],
+  ] as const;
+
+  for (const [isolation, experiment, densityScale] of expected) {
+    const rendering = getDiagnosticIsolationVisibility(isolation);
+    assert.equal(rendering.leafBenchmarkMode, 'lambert-environment-diffuse');
+    assert.equal(rendering.premiumBenchmarkMode, 'emissive-lighting');
+    assert.equal(rendering.economyFoliageExperiment, experiment);
+    assert.equal(isBalancedFoliageIsolation(isolation), true);
+    assert.equal(isEconomyFoliageIsolation(isolation), false);
+    assert.equal(getEconomyFoliageExperimentConfig(experiment).densityScale, densityScale);
+  }
+
+  assert.equal(resolveSceneRenderingVisibility('balanced', true, 'balanced-shell-2').economyFoliageExperiment, 'balanced-shell-2');
+  assert.equal(resolveSceneRenderingVisibility('economy', true, 'balanced-shell-2').economyFoliageExperiment, 'eco-0');
+  assert.equal(resolveSceneRenderingVisibility('high', true, 'balanced-shell-2').economyFoliageExperiment, 'eco-0');
+  assert.equal(resolveSceneRenderingVisibility('balanced', false, 'balanced-shell-2').economyFoliageExperiment, 'eco-0');
+});
+
+test('balanced shell uses profile-specific deterministic layers and an empty core', () => {
+  const budgets = [
+    ['balanced-shell-1', 8_000, 5_200, 2_800],
+    ['balanced-shell-2', 6_800, 4_420, 2_380],
+    ['balanced-shell-3', 5_600, 3_640, 1_960],
+    ['balanced-shell-4', 6_800, 4_420, 2_380],
+  ] as const;
+
+  for (const [experiment, total, outer, inner] of budgets) {
+    const config = getEconomyFoliageExperimentConfig(experiment);
+    assert.equal(config.shellProfile, 'balanced');
+    assert.equal(Math.round(8_000 * config.densityScale), total);
+    const samples = Array.from({ length: total }, (_, index) => (
+      getHollowShellFoliageSample(index, 0, total, config.coverageRefinement, config.shellProfile)
+    ));
+    assert.equal(samples.filter((sample) => sample.outerLayer).length, outer);
+    assert.equal(samples.filter((sample) => !sample.outerLayer).length, inner);
+    for (const sample of samples) {
+      assert.ok(Number.isFinite(sample.radialFraction));
+      assert.ok(sample.radialFraction >= 0.65 && sample.radialFraction <= 1.025);
+    }
+  }
+});
+
 test('ECO experiments are isolated to economy diagnostics and restore ECO-0', () => {
   const economyExperiment = resolveSceneRenderingVisibility('economy', true, 'economy-foliage-3');
   assert.equal(economyExperiment.economyFoliageExperiment, 'eco-3');
@@ -143,7 +194,7 @@ test('experiments reuse instancing, do not allocate per frame and preserve scene
   assert.match(tree, /<instancedMesh ref=\{innerMeshRef\}/);
   assert.match(tree, /<instancedMesh ref=\{outerMeshRef\}/);
   assert.match(tree, /getStratifiedFoliageSample\(i, attempts, effectiveParticleCount\)/);
-  assert.match(tree, /getHollowShellFoliageSample\(i, attempts, effectiveParticleCount, economyExperiment\.coverageRefinement\)/);
+  assert.match(tree, /getHollowShellFoliageSample\(i, attempts, effectiveParticleCount, economyExperiment\.coverageRefinement, economyExperiment\.shellProfile\)/);
   assert.match(tree, /mesh\.computeBoundingBox\(\)/);
   assert.match(tree, /mesh\.computeBoundingSphere\(\)/);
   assert.doesNotMatch(tree, /useFrame\([\s\S]*getEconomyFoliageExperimentConfig/);
@@ -151,4 +202,5 @@ test('experiments reuse instancing, do not allocate per frame and preserve scene
   assert.match(scene, /<Presents[\s\S]*premiumGifts=\{premiumGifts\}/);
   assert.match(scene, /<SocialOrnament/);
   assert.match(panel, /activeQuality === 'economy' \|\| !isEconomyFoliageIsolation\(item\.value\)/);
+  assert.match(panel, /activeQuality === 'balanced' \|\| !isBalancedFoliageIsolation\(item\.value\)/);
 });

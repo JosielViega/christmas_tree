@@ -1,6 +1,7 @@
 import type { PerformanceQuality } from './performance.ts';
 import {
   getDiagnosticIsolationVisibility,
+  isBalancedFoliageIsolation,
   isEconomyFoliageIsolation,
   type DiagnosticIsolation,
   type DiagnosticIsolationVisibility,
@@ -16,6 +17,9 @@ export const resolveSceneRenderingVisibility = (
   if (quality === 'high') return getDiagnosticIsolationVisibility('full');
   if (diagnosticsEnabled) {
     if (quality !== 'economy' && isEconomyFoliageIsolation(diagnosticIsolation)) {
+      return getDiagnosticIsolationVisibility('full');
+    }
+    if (quality !== 'balanced' && isBalancedFoliageIsolation(diagnosticIsolation)) {
       return getDiagnosticIsolationVisibility('full');
     }
     return getDiagnosticIsolationVisibility(diagnosticIsolation);

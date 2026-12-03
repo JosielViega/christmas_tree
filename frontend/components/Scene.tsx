@@ -42,6 +42,7 @@ import {
 import type { DiagnosticSampleResult, DiagnosticSampleSession, PerformanceMetrics } from './PerformanceDiagnostics';
 import {
   DIAGNOSTIC_SAMPLE_DURATION_MS,
+  isBalancedFoliageIsolation,
   isEconomyFoliageIsolation,
   isPerformanceDiagnosticsEnabled,
 } from '../utils/performanceDiagnostics';
@@ -705,6 +706,9 @@ const Scene: React.FC<SceneProps> = ({
 
   useEffect(() => {
     if (activeQuality !== 'economy' && isEconomyFoliageIsolation(diagnosticIsolation)) {
+      setDiagnosticIsolation('full');
+    }
+    if (activeQuality !== 'balanced' && isBalancedFoliageIsolation(diagnosticIsolation)) {
       setDiagnosticIsolation('full');
     }
   }, [activeQuality, diagnosticIsolation]);
