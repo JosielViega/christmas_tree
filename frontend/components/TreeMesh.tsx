@@ -7,6 +7,11 @@ import { getMemorySlot } from '../utils/math';
 import { markStartup, measureStartup } from '../utils/startup';
 import { getLeafMaterialProfile, type LeafDetail } from '../utils/performance';
 import type { LeafBenchmarkMode } from '../utils/performanceDiagnostics';
+import {
+  getEconomyFoliageExperimentConfig,
+  getStratifiedFoliageSample,
+  type EconomyFoliageExperiment,
+} from '../utils/economyFoliage';
 
 const memoryCenters = Array.from({ length: 6 }, (_, index) => {
   const slot = getMemorySlot(index);
@@ -134,6 +139,7 @@ interface TreeMeshProps {
   leafDetail?: LeafDetail;
   animationsEnabled?: boolean;
   benchmarkMode?: LeafBenchmarkMode;
+  economyFoliageExperiment?: EconomyFoliageExperiment;
 }
 
 const TreeMesh: React.FC<TreeMeshProps> = ({
@@ -143,6 +149,7 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
   leafDetail = 'full',
   animationsEnabled = true,
   benchmarkMode = 'original',
+  economyFoliageExperiment = 'eco-0',
 }) => {
   const innerMeshRef = useRef<THREE.InstancedMesh>(null);
   const outerMeshRef = useRef<THREE.InstancedMesh>(null);
@@ -151,12 +158,18 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
   const leafTexture = useMemo(() => getLeafTexture(), []);
   useEffect(() => () => leafTexture.dispose(), [leafTexture]);
 
+  const economyExperiment = getEconomyFoliageExperimentConfig(economyFoliageExperiment);
+  const effectiveParticleCount = Math.round(particleCount * economyExperiment.densityScale);
+
   const leafGeometry = useMemo(() => {
     const shape = new THREE.Shape();
+    const leafWidth = leafDetail === 'flat' && economyExperiment.branchLeafShape ? 0.9 : 0.8;
+    const upperControlY = leafDetail === 'flat' && economyExperiment.branchLeafShape ? 0.78 : 0.8;
+    const lowerControlY = leafDetail === 'flat' && economyExperiment.branchLeafShape ? -0.38 : -0.4;
     // Define a stylized leaf shape (pointy at both ends, wider in the middle)
     shape.moveTo(0, 1.6); // Top tip
-    shape.bezierCurveTo(0.8, 0.8, 0.8, -0.4, 0, -1.2); // Right side
-    shape.bezierCurveTo(-0.8, -0.4, -0.8, 0.8, 0, 1.6); // Left side
+    shape.bezierCurveTo(leafWidth, upperControlY, leafWidth, lowerControlY, 0, -1.2); // Right side
+    shape.bezierCurveTo(-leafWidth, lowerControlY, -leafWidth, upperControlY, 0, 1.6); // Left side
 
     const geo = leafDetail === 'flat'
       ? new THREE.ShapeGeometry(shape, 6)
@@ -194,7 +207,7 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
     uv.needsUpdate = true;
 
     return geo;
-  }, [leafDetail]);
+  }, [economyExperiment.branchLeafShape, leafDetail]);
   useEffect(() => () => leafGeometry.dispose(), [leafGeometry]);
   const leafMaterial = getLeafMaterialProfile(leafDetail);
   const isLambertBenchmark = ['lambert', 'lambert-front-side', 'lambert-emissive', 'lambert-color'].includes(benchmarkMode);
@@ -211,13 +224,16 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
     const outer = [];
     const random = seededRandom(0x25122026);
 
-    for (let i = 0; i < particleCount; i++) {
+    for (let i = 0; i < effectiveParticleCount; i++) {
       let x = 0, y = 0, z = 0, yNorm = 0, r = 0, rMax = 0;
       let attempts = 0;
       let collides = true;
 
       while (collides && attempts < 10) {
-        const rawRandom = random();
+        const stratified = economyExperiment.stratifiedDistribution
+          ? getStratifiedFoliageSample(i, attempts, effectiveParticleCount)
+          : null;
+        const rawRandom = stratified?.heightUnit ?? random();
         // Higher exponent (1.5) biases more particles towards the bottom (yNorm near 0)
         yNorm = Math.pow(rawRandom, 1.5);
 
@@ -225,7 +241,7 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
         rMax = TREE_CONFIG.RADIUS_BOTTOM * (1 - yNorm);
 
         r = Math.sqrt(random()) * rMax;
-        const theta = random() * Math.PI * 2;
+        const theta = stratified?.angle ?? random() * Math.PI * 2;
 
         x = r * Math.cos(theta);
         z = r * Math.sin(theta);
@@ -272,6 +288,14 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
         )
       );
       quaternion.multiply(wobble);
+      if (economyExperiment.branchOrientation) {
+        const layerDirection = Math.floor(yNorm * 12) % 2 === 0 ? 1 : -1;
+        quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(
+          -0.08 * (1 - yNorm),
+          layerDirection * 0.11,
+          (random() - 0.5) * 0.14,
+        )));
+      }
 
       const explodeDir = new THREE.Vector3(x, y, z).normalize().multiplyScalar(10 + random() * 20);
       const color = new THREE.Color().lerpColors(
@@ -295,11 +319,25 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
         );
       }
 
+      if (economyExperiment.layeredVariation) {
+        const layerWave = Math.sin(yNorm * Math.PI * 10);
+        const hsl = { h: 0, s: 0, l: 0 };
+        color.getHSL(hsl);
+        color.setHSL(
+          THREE.MathUtils.clamp(hsl.h + layerWave * 0.006, 0, 1),
+          THREE.MathUtils.clamp(hsl.s + layerWave * 0.018, 0, 1),
+          THREE.MathUtils.clamp(hsl.l + layerWave * 0.022, 0, 1),
+        );
+      }
+
       const heightScale = 1.0 - (yNorm * 0.4);
+      const scaleVariation = economyExperiment.layeredVariation
+        ? 0.94 + Math.sin(yNorm * Math.PI * 8 + r) * 0.06
+        : 1;
       const particleData = {
         position: [x, y, z],
         quaternion: [quaternion.x, quaternion.y, quaternion.z, quaternion.w],
-        scale: (random() * 0.5 + 0.5) * heightScale ** 2,
+        scale: (random() * 0.5 + 0.5) * heightScale ** 2 * scaleVariation,
         thickness: 0.2 + random() * 0.05, // Thinner leaves
         color,
         explodeDir: [explodeDir.x, explodeDir.y, explodeDir.z]
@@ -314,7 +352,7 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
     markStartup('geometry_ready');
     measureStartup('tree-geometry', 'geometry_start', 'geometry_ready');
     return { innerParticles: inner, outerParticles: outer };
-  }, [particleCount]);
+  }, [economyExperiment.branchOrientation, economyExperiment.layeredVariation, economyExperiment.stratifiedDistribution, effectiveParticleCount]);
 
   useFrame((state, delta) => {
     const updateMesh = (mesh: THREE.InstancedMesh | null, particles: any[]) => {

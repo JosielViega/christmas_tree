@@ -42,6 +42,7 @@ import {
 import type { DiagnosticSampleResult, DiagnosticSampleSession, PerformanceMetrics } from './PerformanceDiagnostics';
 import {
   DIAGNOSTIC_SAMPLE_DURATION_MS,
+  isEconomyFoliageIsolation,
   isPerformanceDiagnosticsEnabled,
 } from '../utils/performanceDiagnostics';
 import type { DiagnosticIsolation, DiagnosticScenario } from '../utils/performanceDiagnostics';
@@ -702,6 +703,12 @@ const Scene: React.FC<SceneProps> = ({
     setPerformanceMetrics(null);
   }, [activeQuality, effectiveDiagnosticIsolation]);
 
+  useEffect(() => {
+    if (activeQuality !== 'economy' && isEconomyFoliageIsolation(diagnosticIsolation)) {
+      setDiagnosticIsolation('full');
+    }
+  }, [activeQuality, diagnosticIsolation]);
+
   return (
     <>
     <SceneErrorBoundary onError={() => onStartupEvent?.('error')}>
@@ -779,7 +786,7 @@ const Scene: React.FC<SceneProps> = ({
 
       {/* 3D Scene Elements */}
       <group position={[0, TREE_OFFSET_Y, 0]}>
-        {isolationVisibility.foliage && <TreeMesh isExploded={isExploded} photos={photos} particleCount={treeParticleCount} leafDetail={performanceBudget.leafDetail} animationsEnabled={animationsEnabled} benchmarkMode={isolationVisibility.leafBenchmarkMode} />}
+        {isolationVisibility.foliage && <TreeMesh isExploded={isExploded} photos={photos} particleCount={treeParticleCount} leafDetail={performanceBudget.leafDetail} animationsEnabled={animationsEnabled} benchmarkMode={isolationVisibility.leafBenchmarkMode} economyFoliageExperiment={isolationVisibility.economyFoliageExperiment} />}
         {isolationVisibility.treeDecorations && <SpiralDecor isExploded={isExploded} photos={photos} lightBoost={progressionEffects.lightBoost} celebrating={isProgressionCelebrating} reducedMotion={!animationsEnabled} particleScale={performanceBudget.sparkleScale} showSpiral={effectsEnabled} showAutomaticOrnaments={automaticOrnamentsEnabled} dynamicLights={dynamicLightsEnabled} animationsEnabled={animationsEnabled} />}
         {isolationVisibility.treeDecorations && <Star isExploded={isExploded} glowBoost={progressionEffects.starGlowBoost} celebrating={isProgressionCelebrating} sparkleScale={effectsEnabled ? performanceBudget.sparkleScale : 0} animationsEnabled={animationsEnabled} />}
         {giftsAndPhotosEnabled && (isolationVisibility.decorativePresents || isolationVisibility.premiumGifts) && !(isRecording && recordingType === 'ALBUM') && <Presents isExploded={isExploded} specialGiftCount={progressionEffects.specialGiftCount} premiumGifts={premiumGifts} onPremiumGiftSelect={onPremiumGiftSelect} selectedPremiumGiftId={focusedPhoto?.id.startsWith('premium-gift-') ? focusedPhoto.id.slice('premium-gift-'.length) : null} animationsEnabled={animationsEnabled} quality={activeQuality} showDecorativePresents={isolationVisibility.decorativePresents} showPremiumGifts={isolationVisibility.premiumGifts} premiumBenchmarkMode={isolationVisibility.premiumBenchmarkMode} />}

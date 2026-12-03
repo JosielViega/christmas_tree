@@ -12,6 +12,7 @@ import {
   DIAGNOSTIC_SCENARIOS,
   FrameTimeBuffer,
   getLimitedBrowserIdentity,
+  isEconomyFoliageIsolation,
   summarizeDiagnosticFrames,
 } from '../utils/performanceDiagnostics';
 import type {
@@ -240,7 +241,9 @@ export const PerformanceDiagnosticsPanel: React.FC<{
             onChange={(event) => onIsolationChange(event.target.value as DiagnosticIsolation)}
             style={{ ...buttonStyle, display: 'block', width: '100%', background: '#07120d' }}
           >
-            {DIAGNOSTIC_ISOLATIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            {DIAGNOSTIC_ISOLATIONS
+              .filter((item) => activeQuality === 'economy' || !isEconomyFoliageIsolation(item.value))
+              .map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
           <p style={{ margin: '6px 0 0', color: '#fff9' }}>{isolationInfo.implementation}</p>
           {isolationLocked

@@ -1,5 +1,6 @@
 import type { PerformanceQuality } from './performance.ts';
 import { summarizeFrameTimes } from './performance.ts';
+import type { EconomyFoliageExperiment } from './economyFoliage.ts';
 
 export const DIAGNOSTIC_SAMPLE_DURATION_MS = 20_000;
 export const DIAGNOSTIC_ROLLING_CAPACITY = 360;
@@ -27,6 +28,12 @@ export const DIAGNOSTIC_ISOLATIONS = [
   { value: 'candidate-lambert-normal-ambient', label: 'I — Lambert + ambiente por normal', implementation: 'Experimento: acrescenta ao Lambert um preenchimento hemisférico barato orientado pela normal mundial, preservando contraste entre topo e base.' },
   { value: 'candidate-lambert-environment', label: 'J — Lambert + ambiente difuso aproximado', implementation: 'Experimento: aproxima o ambiente procedural com uma base difusa pré-calibrada de baixa ordem, sem amostrar cubemap nem executar PBR.' },
   { value: 'candidate-environment-combined', label: 'K — Otimizada (ambiente difuso + Premium sem PointLight)', implementation: 'Configuração promovida nos perfis Equilibrado e Econômico: aproximação ambiental de J com fitas premium emissivas sem PointLight.' },
+  { value: 'economy-foliage-0', label: 'ECO-0 — K atual', implementation: 'Referência Econômica promovida: distribuição, formato, variação e 5.000 instâncias atuais.' },
+  { value: 'economy-foliage-1', label: 'ECO-1 — Distribuição estratificada', implementation: 'Mantém 5.000 instâncias e a mesma geometria; distribui altura e ângulo por sequência determinística de baixa discrepância.' },
+  { value: 'economy-foliage-2', label: 'ECO-2 — Formato e orientação de galhos', implementation: 'Mantém 5.000 instâncias e dez triângulos por folha; usa silhueta ligeiramente mais larga e orientação pré-calculada por camada.' },
+  { value: 'economy-foliage-3', label: 'ECO-3 — Variação visual em camadas', implementation: 'Mantém o orçamento geométrico e aplica variações pré-calculadas de cor, escala e orientação.' },
+  { value: 'economy-foliage-4-10', label: 'ECO-4A — Densidade +10%', implementation: 'Referência K com 5.500 instâncias; mesma geometria e material compartilhados.' },
+  { value: 'economy-foliage-4-20', label: 'ECO-4B — Densidade +20%', implementation: 'Limite experimental com 6.000 instâncias; mesma geometria e material compartilhados.' },
   { value: 'no-stars', label: 'Sem céu estrelado', implementation: 'Desmonta Stars; renderização e atualização são suspensas.' },
   { value: 'no-ambient', label: 'Sem partículas/ambiente', implementation: 'Desmonta neve, trenó, estrela cadente e Sparkles; renderização e useFrame são suspensos.' },
   { value: 'no-premium-gifts', label: 'Sem presentes premium', implementation: 'Desmonta somente presentes publicados; caixas decorativas permanecem.' },
@@ -63,7 +70,21 @@ export interface DiagnosticIsolationVisibility {
   foliage: boolean;
   leafBenchmarkMode: LeafBenchmarkMode;
   premiumBenchmarkMode: PremiumBenchmarkMode;
+  economyFoliageExperiment: EconomyFoliageExperiment;
 }
+
+const ECONOMY_FOLIAGE_ISOLATIONS = new Set<DiagnosticIsolation>([
+  'economy-foliage-0',
+  'economy-foliage-1',
+  'economy-foliage-2',
+  'economy-foliage-3',
+  'economy-foliage-4-10',
+  'economy-foliage-4-20',
+]);
+
+export const isEconomyFoliageIsolation = (isolation: DiagnosticIsolation): boolean => (
+  ECONOMY_FOLIAGE_ISOLATIONS.has(isolation)
+);
 
 export const getDiagnosticIsolationVisibility = (isolation: DiagnosticIsolation): DiagnosticIsolationVisibility => {
   const full: DiagnosticIsolationVisibility = {
@@ -77,6 +98,7 @@ export const getDiagnosticIsolationVisibility = (isolation: DiagnosticIsolation)
     foliage: true,
     leafBenchmarkMode: 'original',
     premiumBenchmarkMode: 'full',
+    economyFoliageExperiment: 'eco-0',
   };
   if (isolation === 'no-stars') return { ...full, stars: false };
   if (isolation === 'candidate-lambert') return { ...full, leafBenchmarkMode: 'lambert' };
@@ -89,6 +111,12 @@ export const getDiagnosticIsolationVisibility = (isolation: DiagnosticIsolation)
   if (isolation === 'candidate-lambert-normal-ambient') return { ...full, leafBenchmarkMode: 'lambert-normal-ambient' };
   if (isolation === 'candidate-lambert-environment') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse' };
   if (isolation === 'candidate-environment-combined') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting' };
+  if (isolation === 'economy-foliage-0') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'eco-0' };
+  if (isolation === 'economy-foliage-1') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'eco-1' };
+  if (isolation === 'economy-foliage-2') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'eco-2' };
+  if (isolation === 'economy-foliage-3') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'eco-3' };
+  if (isolation === 'economy-foliage-4-10') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'eco-4-10' };
+  if (isolation === 'economy-foliage-4-20') return { ...full, leafBenchmarkMode: 'lambert-environment-diffuse', premiumBenchmarkMode: 'emissive-lighting', economyFoliageExperiment: 'eco-4-20' };
   if (isolation === 'no-ambient') return { ...full, ambientEffects: false };
   if (isolation === 'no-premium-gifts') return { ...full, premiumGifts: false };
   if (isolation === 'premium-box-only') return { ...full, premiumBenchmarkMode: 'box-only' };
