@@ -9,6 +9,16 @@ import {
 
 export const OPTIMIZED_LOWER_QUALITY_ISOLATION: DiagnosticIsolation = 'candidate-environment-combined';
 
+/**
+ * Production defaults promoted after the 09H.9 visual validation. These are
+ * existing, measured candidates; diagnostic URLs continue to resolve to their
+ * historical isolation values and never use this table.
+ */
+export const PRODUCTION_PROFILE_ISOLATIONS: Record<Exclude<PerformanceQuality, 'high'>, DiagnosticIsolation> = {
+  balanced: 'balanced-geo-5',
+  economy: 'hollow-shell-4',
+};
+
 export const resolveSceneRenderingVisibility = (
   quality: PerformanceQuality,
   diagnosticsEnabled: boolean,
@@ -24,5 +34,8 @@ export const resolveSceneRenderingVisibility = (
     }
     return getDiagnosticIsolationVisibility(diagnosticIsolation);
   }
-  return getDiagnosticIsolationVisibility(OPTIMIZED_LOWER_QUALITY_ISOLATION);
+  if (quality === 'balanced') {
+    return getDiagnosticIsolationVisibility(PRODUCTION_PROFILE_ISOLATIONS.balanced);
+  }
+  return getDiagnosticIsolationVisibility(PRODUCTION_PROFILE_ISOLATIONS.economy);
 };

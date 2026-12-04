@@ -65,7 +65,7 @@ test('CASCA variants keep K, use exact budgets and stay economy-only', () => {
 
   assert.equal(resolveSceneRenderingVisibility('balanced', true, 'hollow-shell-2').economyFoliageExperiment, 'eco-0');
   assert.equal(resolveSceneRenderingVisibility('high', true, 'hollow-shell-2').economyFoliageExperiment, 'eco-0');
-  assert.equal(resolveSceneRenderingVisibility('economy', false, 'hollow-shell-2').economyFoliageExperiment, 'eco-0');
+  assert.equal(resolveSceneRenderingVisibility('economy', false, 'hollow-shell-2').economyFoliageExperiment, 'shell-4');
 });
 
 test('stratified distribution is deterministic, bounded and varies by retry', () => {
@@ -139,7 +139,7 @@ test('BAL-CASCA variants are balanced-only and keep material K', () => {
   assert.equal(resolveSceneRenderingVisibility('balanced', true, 'balanced-shell-2').economyFoliageExperiment, 'balanced-shell-2');
   assert.equal(resolveSceneRenderingVisibility('economy', true, 'balanced-shell-2').economyFoliageExperiment, 'eco-0');
   assert.equal(resolveSceneRenderingVisibility('high', true, 'balanced-shell-2').economyFoliageExperiment, 'eco-0');
-  assert.equal(resolveSceneRenderingVisibility('balanced', false, 'balanced-shell-2').economyFoliageExperiment, 'eco-0');
+  assert.equal(resolveSceneRenderingVisibility('balanced', false, 'balanced-shell-2').economyFoliageExperiment, 'balanced-shell-2');
 });
 
 test('balanced shell uses profile-specific deterministic layers and an empty core', () => {
@@ -180,7 +180,7 @@ test('ECO experiments are isolated to economy diagnostics and restore ECO-0', ()
 
   const normalEconomy = resolveSceneRenderingVisibility('economy', false, 'economy-foliage-3');
   assert.equal(normalEconomy.leafBenchmarkMode, 'lambert-environment-diffuse');
-  assert.equal(normalEconomy.economyFoliageExperiment, 'eco-0');
+  assert.equal(normalEconomy.economyFoliageExperiment, 'shell-4');
 });
 
 test('experiments reuse instancing, do not allocate per frame and preserve scene integrations', () => {

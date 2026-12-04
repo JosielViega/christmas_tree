@@ -21,8 +21,8 @@ O perfil inicial usa núcleos lógicos, memória aproximada quando disponível, 
 | Perfil | Folhas | Partículas da árvore | DPR máximo | Estrelas | Neve | Pós-processamento |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
 | Alto | extrudada, 380 triângulos | 20.000 | 1,75 | 3.000 | 1.200 | bloom e vinheta completos |
-| Equilibrado | extrudada reduzida, 92 triângulos | 8.000 | 1,25 | 1.200 | 600 | sem multisampling |
-| Econômico | plana, 10 triângulos | 5.000 | 1,0 | 600 | 300 | desligado |
+| Equilibrado | casca BAL-CASCA-2, extrudada reduzida, 76 triângulos | 6.800 | 1,50 | 1.200 | 600 | sem multisampling |
+| Econômico | casca CASCA-4, plana, 10 triângulos | 4.250 | 1,0 | 600 | 300 | desligado |
 
 Pela mesma estimativa estatística, a folhagem cai para aproximadamente 296 mil triângulos no perfil equilibrado e 50 mil no econômico. Esses valores são orçamento geométrico, não medições de FPS. Desktop amplo e capaz começa no perfil alto e preserva a apresentação anterior.
 

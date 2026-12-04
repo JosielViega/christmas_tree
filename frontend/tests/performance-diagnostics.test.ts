@@ -14,6 +14,7 @@ import {
 import type { PerformanceMetrics } from '../utils/performanceDiagnostics.ts';
 import {
   OPTIMIZED_LOWER_QUALITY_ISOLATION,
+  PRODUCTION_PROFILE_ISOLATIONS,
   resolveSceneRenderingVisibility,
 } from '../utils/sceneRenderingPolicy.ts';
 
@@ -160,11 +161,20 @@ test('candidate presets expose the requested A through K comparison order', () =
 
 test('normal balanced and economy rendering promote K while high remains original', () => {
   assert.equal(OPTIMIZED_LOWER_QUALITY_ISOLATION, 'candidate-environment-combined');
-  for (const quality of ['balanced', 'economy'] as const) {
-    const rendering = resolveSceneRenderingVisibility(quality, false, 'full');
-    assert.equal(rendering.leafBenchmarkMode, 'lambert-environment-diffuse');
-    assert.equal(rendering.premiumBenchmarkMode, 'emissive-lighting');
-  }
+  assert.deepEqual(PRODUCTION_PROFILE_ISOLATIONS, {
+    balanced: 'balanced-geo-5',
+    economy: 'hollow-shell-4',
+  });
+  const balanced = resolveSceneRenderingVisibility('balanced', false, 'full');
+  assert.equal(balanced.leafBenchmarkMode, 'lambert-environment-diffuse');
+  assert.equal(balanced.premiumBenchmarkMode, 'emissive-lighting');
+  assert.equal(balanced.economyFoliageExperiment, 'balanced-shell-2');
+  assert.equal(balanced.leafGeometryExperiment, 'geo-80');
+  const economy = resolveSceneRenderingVisibility('economy', false, 'full');
+  assert.equal(economy.leafBenchmarkMode, 'lambert-environment-diffuse');
+  assert.equal(economy.premiumBenchmarkMode, 'emissive-lighting');
+  assert.equal(economy.economyFoliageExperiment, 'shell-4');
+  assert.equal(economy.leafGeometryExperiment, 'geo-124');
   const high = resolveSceneRenderingVisibility('high', false, 'candidate-environment-combined');
   assert.equal(high.leafBenchmarkMode, 'original');
   assert.equal(high.premiumBenchmarkMode, 'full');

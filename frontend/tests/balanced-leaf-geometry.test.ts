@@ -106,7 +106,7 @@ test('BAL-GEO variants isolate geometry while preserving distribution budgets', 
   assert.equal(resolveSceneRenderingVisibility('balanced', true, 'balanced-geo-3').leafGeometryExperiment, 'geo-80');
   assert.equal(resolveSceneRenderingVisibility('economy', true, 'balanced-geo-3').leafGeometryExperiment, 'geo-124');
   assert.equal(resolveSceneRenderingVisibility('high', true, 'balanced-geo-3').leafGeometryExperiment, 'geo-124');
-  assert.equal(resolveSceneRenderingVisibility('balanced', false, 'balanced-geo-3').leafGeometryExperiment, 'geo-124');
+  assert.equal(resolveSceneRenderingVisibility('balanced', false, 'balanced-geo-3').leafGeometryExperiment, 'geo-80');
 });
 
 test('GEO variants keep two instanced meshes and allocate geometry outside useFrame', () => {
