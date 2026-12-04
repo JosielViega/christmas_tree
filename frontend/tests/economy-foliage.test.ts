@@ -188,16 +188,17 @@ test('experiments reuse instancing, do not allocate per frame and preserve scene
   const scene = readFileSync(new URL('../components/Scene.tsx', import.meta.url), 'utf8');
   const panel = readFileSync(new URL('../components/PerformanceDiagnostics.tsx', import.meta.url), 'utf8');
   const leafGeometry = readFileSync(new URL('../utils/leafGeometry.ts', import.meta.url), 'utf8');
+  const foliageInstances = readFileSync(new URL('../utils/foliageInstances.ts', import.meta.url), 'utf8');
 
   assert.match(tree, /effectiveParticleCount = Math\.round\(particleCount \* economyExperiment\.densityScale\)/);
   assert.match(leafGeometry, /branchLeafShape \? 0\.78 : 0\.8/);
   assert.match(leafGeometry, /branchLeafShape \? -0\.38 : -0\.4/);
   assert.match(tree, /<instancedMesh ref=\{innerMeshRef\}/);
-  assert.match(tree, /<instancedMesh ref=\{outerMeshRef\}/);
+  assert.match(tree, /<instancedMesh[\s\S]*ref=\{outerMeshRef\}[\s\S]*geometry=\{leafGeometry\}/);
   assert.match(tree, /getStratifiedFoliageSample\(i, attempts, effectiveParticleCount\)/);
   assert.match(tree, /getHollowShellFoliageSample\(i, attempts, effectiveParticleCount, economyExperiment\.coverageRefinement, economyExperiment\.shellProfile\)/);
-  assert.match(tree, /mesh\.computeBoundingBox\(\)/);
-  assert.match(tree, /mesh\.computeBoundingSphere\(\)/);
+  assert.match(foliageInstances, /mesh\.computeBoundingBox\(\)/);
+  assert.match(foliageInstances, /mesh\.computeBoundingSphere\(\)/);
   assert.doesNotMatch(tree, /useFrame\([\s\S]*getEconomyFoliageExperimentConfig/);
   assert.match(scene, /economyFoliageExperiment=\{isolationVisibility\.economyFoliageExperiment\}/);
   assert.match(scene, /<Presents[\s\S]*premiumGifts=\{premiumGifts\}/);

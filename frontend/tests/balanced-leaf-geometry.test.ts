@@ -115,7 +115,7 @@ test('GEO variants keep two instanced meshes and allocate geometry outside useFr
   assert.match(tree, /createLeafGeometry\(leafDetail, economyExperiment\.branchLeafShape, leafGeometryExperiment\)/);
   assert.match(tree, /useEffect\(\(\) => \(\) => leafGeometry\.dispose\(\), \[leafGeometry\]\)/);
   assert.match(tree, /<instancedMesh ref=\{innerMeshRef\}/);
-  assert.match(tree, /<instancedMesh ref=\{outerMeshRef\}/);
+  assert.match(tree, /<instancedMesh[\s\S]*ref=\{outerMeshRef\}[\s\S]*geometry=\{leafGeometry\}/);
   assert.doesNotMatch(tree, /useFrame\([\s\S]*createLeafGeometry/);
   assert.match(scene, /leafGeometryExperiment=\{isolationVisibility\.leafGeometryExperiment\}/);
 });

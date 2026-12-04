@@ -8,6 +8,7 @@ import { markStartup, measureStartup } from '../utils/startup';
 import { getLeafMaterialProfile, type LeafDetail } from '../utils/performance';
 import type { LeafBenchmarkMode } from '../utils/performanceDiagnostics';
 import { createLeafGeometry, type BalancedLeafGeometryExperiment } from '../utils/leafGeometry';
+import { initializeFoliageInstances } from '../utils/foliageInstances';
 import {
   getEconomyFoliageExperimentConfig,
   getHollowShellFoliageSample,
@@ -403,35 +404,13 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
   });
 
   useLayoutEffect(() => {
-    const setupMesh = (mesh: THREE.InstancedMesh | null, particles: any[]) => {
-      if (!mesh) return;
-      const tempObject = new THREE.Object3D();
-
-      particles.forEach((p, i) => {
-        tempObject.position.set(p.position[0] as number, p.position[1] as number, p.position[2] as number);
-        const q = p.quaternion as number[];
-        tempObject.quaternion.set(q[0], q[1], q[2], q[3]);
-
-        const baseScale = p.scale as number * TREE_CONFIG.PARTICLE_SIZE;
-        const isOuterParticle = particles === outerParticles;
-        const scale = baseScale * (isOuterParticle ? 1.5 : 1.0);
-        const thickness = (p.thickness || 1.0) * scale;
-
-        tempObject.scale.set(scale, scale, thickness);
-        tempObject.updateMatrix();
-
-        mesh.setMatrixAt(i, tempObject.matrix);
-        mesh.setColorAt(i, p.color as THREE.Color);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.computeBoundingBox();
-      mesh.computeBoundingSphere();
-    };
-
-    setupMesh(innerMeshRef.current, innerParticles);
-    setupMesh(outerMeshRef.current, outerParticles);
-  }, [innerParticles, outerParticles]);
+    if (innerMeshRef.current) {
+      initializeFoliageInstances(innerMeshRef.current, innerParticles, TREE_CONFIG.PARTICLE_SIZE, 1);
+    }
+    if (outerMeshRef.current) {
+      initializeFoliageInstances(outerMeshRef.current, outerParticles, TREE_CONFIG.PARTICLE_SIZE, 1.5);
+    }
+  }, [innerParticles, leafGeometry, outerParticles]);
 
   return (
     <group>
@@ -442,7 +421,11 @@ const TreeMesh: React.FC<TreeMeshProps> = ({
       </instancedMesh>
 
       {/* Outer layers with leaf shapes */}
-      <instancedMesh ref={outerMeshRef} args={[leafGeometry, undefined, outerParticles.length]}>
+      <instancedMesh
+        ref={outerMeshRef}
+        args={[undefined, undefined, outerParticles.length]}
+        geometry={leafGeometry}
+      >
         {benchmarkMode === 'opaque' && <meshBasicMaterial key={benchmarkMode} color="#2d7f43" side={THREE.FrontSide} />}
         {benchmarkMode === 'unlit-textured' && <meshBasicMaterial key={benchmarkMode} map={leafTexture} side={leafDetail === 'full' ? THREE.FrontSide : THREE.DoubleSide} />}
         {isLambertBenchmark && <meshLambertMaterial

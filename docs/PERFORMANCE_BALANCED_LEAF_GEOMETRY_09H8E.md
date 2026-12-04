@@ -93,3 +93,29 @@ silhueta, volume, curvatura, cintilação, ponta, base, laterais, zoom e rotaç�
 Também confirmar coerência visual com enfeites, Polaroids e presentes.
 
 Nenhuma variante está promovida ao modo normal nesta etapa.
+
+## Correção 09H.8E.1 — ciclo de troca da geometria
+
+O teste Android revelou folhagem fragmentada ao alternar de BAL-GEO-1 para
+BAL-GEO-2, BAL-GEO-3 ou BAL-GEO-4. A causa foi confirmada no reconciliador da
+versão instalada do React Three Fiber: qualquer alteração em um elemento de
+`args` reconstrói o objeto Three.js. Como `leafGeometry` estava no `args` do
+`InstancedMesh`, essas trocas criavam uma malha nova, mas o `useLayoutEffect`
+dependia somente das listas de partículas, que permaneciam idênticas. A nova
+malha podia, portanto, chegar ao renderer sem suas matrizes e cores repovoadas.
+BAL-GEO-5 não apresentava o defeito porque também alterava a distribuição e
+acionava o efeito.
+
+A geometria agora é atualizada pela propriedade `geometry`, preservando a
+identidade do `InstancedMesh` quando sua capacidade não muda. O efeito de
+inicialização depende também de `leafGeometry` e sempre repovoa matrizes,
+cores, contagem e bounds depois de uma troca. A rotina foi extraída para uma
+função testável que marca os buffers como atualizados e rejeita capacidades
+insuficientes.
+
+O teste de regressão usa objetos Three.js reais para percorrer
+GEO-1 → GEO-2 → GEO-3 → GEO-4 → GEO-1 e confirma identidade da malha,
+estabilidade dos buffers, matrizes e cores finitas, bounds e descarte das
+geometrias substituídas. GEO-5 e a restauração original cobrem o caminho em
+que a mudança de distribuição exige uma malha com outra capacidade. A
+validação visual no Android continua obrigatória após a publicação manual.
