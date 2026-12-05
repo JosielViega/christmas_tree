@@ -10,6 +10,7 @@ final class Response
         private readonly string $body = '',
         private readonly int $status = 200,
         private readonly array $headers = [],
+        private readonly ?string $streamPath = null,
     ) {
     }
 
@@ -34,6 +35,19 @@ final class Response
         return new self('', $status, ['Location' => $location]);
     }
 
+    public static function download(string $path, string $mime, string $filename, int $size): self
+    {
+        $safe = preg_replace('/[^A-Za-z0-9._-]+/', '-', $filename) ?: 'download';
+        return new self('', 200, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'attachment; filename="' . $safe . '"',
+            'Content-Length' => (string) $size,
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
+            'Referrer-Policy' => 'no-referrer',
+        ], $path);
+    }
+
     public function send(): never
     {
         http_response_code($this->status);
@@ -41,7 +55,11 @@ final class Response
             header($name . ': ' . $value);
         }
 
-        echo $this->body;
+        if ($this->streamPath !== null) {
+            readfile($this->streamPath);
+        } else {
+            echo $this->body;
+        }
         exit;
     }
 

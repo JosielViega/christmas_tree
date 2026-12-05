@@ -40,6 +40,7 @@
         "migrate": "@php bin/migrate.php",
         "migrate:status": "@php bin/migrations-status.php",
         "gifts:cleanup": "@php bin/cleanup-gift-drafts.php",
+        "share-media:cleanup": "@php bin/cleanup-share-media.php",
         "payments:status": "@php bin/payment-sandbox-status.php",
         "lint": "@php bin/lint.php",
         "test": "@php vendor/bin/phpunit",

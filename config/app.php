@@ -36,6 +36,9 @@ if ($logPath === '') {
 } elseif (preg_match('#^(?:[A-Za-z]:[\\\\/]|/)#', $logPath) !== 1) {
     $logPath = dirname(__DIR__) . '/' . ltrim(str_replace('\\', '/', $logPath), '/');
 }
+$shareMediaPath = trim((string) env('SHARE_MEDIA_STORAGE_PATH', ''));
+if ($shareMediaPath === '') $shareMediaPath = dirname(__DIR__) . '/storage/private/share-media';
+elseif (preg_match('#^(?:[A-Za-z]:[\\/]|/)#', $shareMediaPath) !== 1) $shareMediaPath = dirname(__DIR__) . '/' . ltrim(str_replace('\\', '/', $shareMediaPath), '/');
 $paymentEnvironment = (string) env('PAYMENTS_ENVIRONMENT', 'sandbox');
 $paymentRequested = filter_var(env('PAYMENTS_ENABLED', false), FILTER_VALIDATE_BOOL);
 $paymentProductionAllowed = filter_var(env('PAYMENTS_ALLOW_PRODUCTION', false), FILTER_VALIDATE_BOOL);
@@ -59,6 +62,13 @@ return [
     'storage' => [
         'cache_path' => $cachePath,
         'log_path' => $logPath,
+    ],
+    'share_media' => [
+        'storage_path' => $shareMediaPath,
+        'png_max_bytes' => (int) env('SHARE_MEDIA_PNG_MAX_BYTES', 5242880),
+        'video_max_bytes' => (int) env('SHARE_MEDIA_VIDEO_MAX_BYTES', 15728640),
+        'quota_bytes' => (int) env('SHARE_MEDIA_QUOTA_BYTES', 262144000),
+        'ttl_seconds' => (int) env('SHARE_MEDIA_TTL_SECONDS', 1800),
     ],
     'session' => [
         'name' => (string) env('SESSION_NAME', 'christmas_tree_session'),
@@ -134,6 +144,10 @@ return [
         'gift_payment_creation' => [
             'max_attempts' => (int) env('GIFT_PAYMENT_RATE_LIMIT', 5),
             'window_seconds' => (int) env('GIFT_PAYMENT_RATE_WINDOW', 900),
+        ],
+        'share_media' => [
+            'max_attempts' => (int) env('SHARE_MEDIA_RATE_LIMIT', 3),
+            'window_seconds' => (int) env('SHARE_MEDIA_RATE_WINDOW', 60),
         ],
     ],
 ];

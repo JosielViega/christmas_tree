@@ -765,6 +765,7 @@ const App: React.FC = () => {
           publicUrl={publicTreeUrl}
           captureFrame={captureStoryFrame}
           startVideoCapture={startStoryVideoCapture}
+          csrfToken={csrfToken}
           onClose={() => setShareModalOpen(false)}
         />
       )}

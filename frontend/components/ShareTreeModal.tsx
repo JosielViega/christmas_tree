@@ -9,6 +9,7 @@ import {
   shareStoryImage,
   shareTreeLink,
   storyFilename,
+  uploadTemporaryMedia,
 } from '../utils/socialSharing';
 import type { StoryFrameCapture } from '../utils/socialSharing';
 import {
@@ -32,12 +33,13 @@ interface ShareTreeModalProps {
   publicUrl: string;
   captureFrame?: StoryFrameCapture;
   startVideoCapture?: StoryVideoSceneCapture;
+  csrfToken: string;
   onClose: () => void;
 }
 
 type VideoStatus = 'idle' | 'preparing' | 'recording' | 'ready' | 'unsupported';
 
-const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCount, publicUrl, captureFrame, startVideoCapture, onClose }) => {
+const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCount, publicUrl, captureFrame, startVideoCapture, csrfToken, onClose }) => {
   const [card, setCard] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -46,6 +48,9 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
   const [videoProgress, setVideoProgress] = useState(0);
   const [video, setVideo] = useState<Blob | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
+  const [temporaryLink, setTemporaryLink] = useState<{ url: string; expires_at: string } | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const videoAbort = useRef<AbortController | null>(null);
   const videoFrame = useRef<number | null>(null);
 
@@ -220,6 +225,18 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
     setFeedback({ type: 'success', message: 'Download solicitado. Confira os arquivos do seu dispositivo.' });
   };
 
+  const handleTemporaryLink = async (blob: Blob, filename: string) => {
+    if (uploading) return;
+    setUploading(true); setUploadProgress(0); setFeedback({ type: 'success', message: 'Enviando arquivo temporariamente...' });
+    try {
+      const link = await uploadTemporaryMedia(blob, filename, csrfToken, setUploadProgress);
+      setTemporaryLink(link);
+      setFeedback({ type: 'success', message: 'Link temporário criado e válido por 30 minutos.' });
+    } catch (caught) {
+      setFeedback({ type: 'error', message: caught instanceof Error && caught.message === 'network' ? 'Não foi possível enviar. Verifique sua conexão e tente novamente.' : 'Não foi possível criar o link temporário.' });
+    } finally { setUploading(false); }
+  };
+
   const handleShareVideo = async () => {
     if (!video) return;
     try {
@@ -301,6 +318,7 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
               <div className="mt-4 flex flex-col gap-2">
                 <button type="button" onClick={handleShareVideo} className="flex items-center justify-center gap-2 rounded-full bg-[#e1306c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#f04a82]"><Share2 size={16} /> Compartilhar vídeo</button>
                 <button type="button" onClick={handleDownloadVideo} className="flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold text-white/80 hover:bg-white/10"><Download size={16} /> Salvar vídeo</button>
+                <button type="button" onClick={() => handleTemporaryLink(video, storyVideoFilename(ownerName, video.type))} disabled={uploading} className="flex items-center justify-center gap-2 rounded-full border border-[#fff1a1]/25 px-4 py-2.5 text-sm font-semibold text-[#fff1a1] disabled:opacity-50">Gerar link para download</button>
               </div>
             </div>
           </div>
@@ -315,12 +333,15 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
               <div className="mt-4 flex flex-col gap-2">
                 <button type="button" onClick={handleShareCard} className="flex items-center justify-center gap-2 rounded-full bg-[#e1306c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#f04a82]"><Share2 size={16} /> Compartilhar imagem</button>
                 <button type="button" onClick={handleDownload} className="flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold text-white/80 hover:bg-white/10"><Download size={16} /> Salvar imagem</button>
+                <button type="button" onClick={() => card && handleTemporaryLink(card, storyFilename(ownerName))} disabled={uploading || !card} className="flex items-center justify-center gap-2 rounded-full border border-[#fff1a1]/25 px-4 py-2.5 text-sm font-semibold text-[#fff1a1] disabled:opacity-50">Gerar link para download</button>
               </div>
             </div>
           </div>
         )}
 
         {feedback && <p className={`mt-4 flex items-center gap-2 rounded-xl border p-3 text-sm ${feedback.type === 'success' ? 'border-green-400/20 bg-green-400/10 text-green-100' : 'border-red-400/20 bg-red-400/10 text-red-100'}`}>{feedback.type === 'success' && <Check size={16} />}{feedback.message}</p>}
+        {uploading && <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-[#fff1a1]" style={{ width: `${Math.max(2, uploadProgress * 100)}%` }} /></div>}
+        {temporaryLink && <div className="mt-4 rounded-xl border border-[#fff1a1]/20 bg-[#fff1a1]/5 p-3"><p className="text-xs text-white/60">Qualquer pessoa com o link poderá baixar este arquivo por até 30 minutos.</p><div className="mt-2 flex gap-2"><input readOnly value={temporaryLink.url} className="min-w-0 flex-1 rounded-lg bg-black/30 px-2 py-2 text-xs text-white/70" aria-label="Link temporário de download" /><button type="button" onClick={() => copyText(temporaryLink.url).then(() => setFeedback({ type: 'success', message: 'Link temporário copiado.' }))} className="rounded-lg bg-white/10 px-3 py-2 text-xs">Copiar</button><a href={temporaryLink.url} target="_blank" rel="noreferrer" className="rounded-lg bg-[#fff1a1]/15 px-3 py-2 text-xs text-[#fff1a1]">Abrir</a></div></div>}
       </section>
     </div>
   );

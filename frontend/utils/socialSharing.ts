@@ -138,6 +138,18 @@ export const downloadBlob = (blob: Blob, filename: string, environment: Download
   }
 };
 
+export interface TemporaryMediaLink { url: string; expires_at: string; mime: string; size: number; filename: string }
+
+export const uploadTemporaryMedia = (blob: Blob, filename: string, csrfToken: string, onProgress?: (progress: number) => void): Promise<TemporaryMediaLink> => new Promise((resolve, reject) => {
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/share-media');
+  xhr.setRequestHeader('X-CSRF-Token', csrfToken);
+  xhr.upload.onprogress = (event) => { if (event.lengthComputable) onProgress?.(event.loaded / event.total); };
+  xhr.onerror = () => reject(new Error('network'));
+  xhr.onload = () => { try { const body = JSON.parse(xhr.responseText) as { data?: TemporaryMediaLink; error?: { message?: string } }; if (xhr.status < 200 || xhr.status >= 300 || !body.data) { reject(new Error(body.error?.message ?? 'upload_failed')); return; } resolve(body.data); } catch { reject(new Error('invalid_response')); } };
+  const form = new FormData(); form.append('media', blob, filename); xhr.send(form);
+});
+
 const browserDownloadEnvironment = (): DownloadEnvironment => ({
   createObjectUrl: (blob) => URL.createObjectURL(blob),
   revokeObjectUrl: (url) => URL.revokeObjectURL(url),

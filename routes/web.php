@@ -38,6 +38,8 @@ use App\Services\ChristmasTreeMemoryService;
 use App\Services\MemoryImageStorage;
 use App\Services\VisitorIdentityService;
 use App\Services\MessageReleasePolicy;
+use App\Services\TemporaryMediaStorage;
+use App\Controllers\TemporaryMediaController;
 
 $health = new HealthController();
 $treeRepository = new PdoChristmasTreeRepository($app['database']);
@@ -201,6 +203,12 @@ $paymentApi = new GiftPaymentApiController(
     technicalSandbox: (bool) $app['config']['payments']['sandbox_apro'],
     logger: $app['logger'],
 );
+$temporaryMedia = new TemporaryMediaController(
+    $app['request'], $app['csrf'], $treeOwnerSession, $treeIdentity,
+    new TemporaryMediaStorage($app['config']['share_media']['storage_path'], $app['config']['share_media']['png_max_bytes'], $app['config']['share_media']['video_max_bytes'], $app['config']['share_media']['quota_bytes'], $app['config']['share_media']['ttl_seconds']),
+    new RateLimiter($rateLimitPath . '/share-media', $app['config']['rate_limits']['share_media']['max_attempts'], $app['config']['rate_limits']['share_media']['window_seconds']),
+    (string) $app['config']['url'],
+);
 $treeGiftApi = new TreeGiftApiController(
     $app['request'], $app['csrf'], $giftPublication, $treeIdentity, $treeOwnerSession,
 );
@@ -236,6 +244,8 @@ $router->get('/api/payments/catalog', [$paymentApi, 'catalog']);
 $router->post('/api/gift-drafts/{gift_id}/order', [$paymentApi, 'store']);
 $router->get('/api/gift-drafts/{gift_id}/order', [$paymentApi, 'show']);
 $router->post('/api/payments/webhook/mercadopago', [$paymentApi, 'webhook']);
+$router->post('/api/share-media', [$temporaryMedia, 'store']);
+$router->get('/d/{token}', [$temporaryMedia, 'download']);
 $router->fallback(static function (Request $request) use ($app): Response {
     return Response::html($app['view']->render('pages/404', [
         'title' => 'Page not found',
