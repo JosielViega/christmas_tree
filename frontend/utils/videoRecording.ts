@@ -119,8 +119,6 @@ export const shareStoryVideo = async (blob: Blob, ownerName: string, target: Nav
     return false;
   }
   await target.share({
-    title: `Vídeo da árvore de ${ownerName}`,
-    text: 'Publique nos Stories ou Reels e adicione o adesivo de link para seus amigos decorarem sua árvore.',
     files: [file],
   });
   return true;

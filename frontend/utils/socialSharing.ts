@@ -26,7 +26,9 @@ export interface DownloadEnvironment {
   createObjectUrl: (blob: Blob) => string;
   revokeObjectUrl: (url: string) => void;
   createLink: () => Pick<HTMLAnchorElement, 'href' | 'download' | 'click'>;
-  defer: (callback: () => void) => void;
+  appendLink?: (link: Pick<HTMLAnchorElement, 'href' | 'download' | 'click'>) => void;
+  removeLink?: (link: Pick<HTMLAnchorElement, 'href' | 'download' | 'click'>) => void;
+  defer: (callback: () => void, delayMs?: number) => void;
 }
 
 export const withTemporaryCaptureState = async <State, Result>(
@@ -121,20 +123,31 @@ export const storyFilename = (ownerName: string): string => {
   return `story-arvore-${safeName || 'natal'}.png`;
 };
 
-export const downloadBlob = (blob: Blob, filename: string, environment: DownloadEnvironment = browserDownloadEnvironment()): void => {
+export const downloadBlob = (blob: Blob, filename: string, environment: DownloadEnvironment = browserDownloadEnvironment()): boolean => {
   const url = environment.createObjectUrl(blob);
   const link = environment.createLink();
   link.href = url;
   link.download = filename;
-  link.click();
-  environment.defer(() => environment.revokeObjectUrl(url));
+  try {
+    environment.appendLink?.(link);
+    link.click();
+    return true;
+  } finally {
+    environment.removeLink?.(link);
+    environment.defer(() => environment.revokeObjectUrl(url), 1_000);
+  }
 };
 
 const browserDownloadEnvironment = (): DownloadEnvironment => ({
   createObjectUrl: (blob) => URL.createObjectURL(blob),
   revokeObjectUrl: (url) => URL.revokeObjectURL(url),
   createLink: () => document.createElement('a'),
-  defer: (callback) => window.setTimeout(callback, 0),
+  appendLink: (link) => document.body.appendChild(link as HTMLAnchorElement),
+  removeLink: (link) => {
+    const anchor = link as HTMLAnchorElement;
+    if (document.body.contains(anchor)) document.body.removeChild(anchor);
+  },
+  defer: (callback, delayMs = 1_000) => window.setTimeout(callback, delayMs),
 });
 
 export const generateStoryCard = async ({ sourceCanvas, ownerName, ornamentCount }: StoryCardInput): Promise<Blob> => {

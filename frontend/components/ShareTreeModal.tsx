@@ -24,6 +24,7 @@ import {
   storyVideoFilename,
 } from '../utils/videoRecording';
 import type { StoryVideoSceneCapture } from '../utils/videoRecording';
+import { detectBrowserEnvironment } from '../utils/browserEnvironment';
 
 interface ShareTreeModalProps {
   ownerName: string;
@@ -49,6 +50,7 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
   const videoFrame = useRef<number | null>(null);
 
   const videoBusy = videoStatus === 'preparing' || videoStatus === 'recording';
+  const embeddedBrowser = detectBrowserEnvironment();
 
   useEffect(() => () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -124,7 +126,7 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
         setFeedback({ type: 'success', message: 'Imagem pronta para compartilhar.' });
       } else {
         downloadBlob(generated, storyFilename(ownerName));
-        setFeedback({ type: 'success', message: 'Seu navegador não compartilha arquivos; a imagem foi salva.' });
+        setFeedback({ type: 'success', message: 'Compartilhamento de arquivos indisponível. Download solicitado; confira os arquivos do seu dispositivo.' });
       }
     } catch (caught) {
       if (caught instanceof DOMException && caught.name === 'AbortError') return;
@@ -136,7 +138,7 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
     const generated = await generateCard();
     if (!generated) return;
     downloadBlob(generated, storyFilename(ownerName));
-    setFeedback({ type: 'success', message: 'Imagem salva no dispositivo.' });
+    setFeedback({ type: 'success', message: 'Download solicitado. Confira os arquivos do seu dispositivo.' });
   };
 
   const handleCreateVideo = async () => {
@@ -215,7 +217,7 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
   const handleDownloadVideo = () => {
     if (!video) return;
     downloadBlob(video, storyVideoFilename(ownerName, video.type));
-    setFeedback({ type: 'success', message: 'Vídeo salvo no dispositivo.' });
+    setFeedback({ type: 'success', message: 'Download solicitado. Confira os arquivos do seu dispositivo.' });
   };
 
   const handleShareVideo = async () => {
@@ -225,7 +227,7 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
         setFeedback({ type: 'success', message: 'Vídeo pronto para compartilhar.' });
       } else {
         handleDownloadVideo();
-        setFeedback({ type: 'success', message: 'Seu navegador não compartilha este arquivo; o vídeo foi salvo.' });
+        setFeedback({ type: 'success', message: 'Compartilhamento de arquivos indisponível. Download solicitado; confira os arquivos do seu dispositivo.' });
       }
     } catch (caught) {
       if (caught instanceof DOMException && caught.name === 'AbortError') return;
@@ -247,6 +249,13 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
           <h2 className="mt-2 text-2xl font-semibold">Compartilhar minha árvore 🎄</h2>
           <p className="mt-2 text-sm leading-relaxed text-white/55">{SOCIAL_SHARE_TEXT}</p>
         </div>
+
+        {embeddedBrowser.embedded && (
+          <div className="mt-5 rounded-2xl border border-[#fff1a1]/20 bg-[#fff1a1]/5 p-3 text-sm leading-relaxed text-white/70">
+            <p>Você está navegando dentro de outro aplicativo. O navegador interno pode limitar o compartilhamento e o download de vídeos.</p>
+            <p className="mt-1">Se necessário, use o menu do Instagram/Facebook para abrir esta árvore no navegador externo. Você também pode copiar o link público abaixo.</p>
+          </div>
+        )}
 
         <div className="mt-5 rounded-2xl border border-white/10 bg-white/5 p-3">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-white/45"><Link2 size={15} /> Link público</div>

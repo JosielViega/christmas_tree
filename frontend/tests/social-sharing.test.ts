@@ -14,6 +14,7 @@ import {
   storyFilename,
   withTemporaryCaptureState,
 } from '../utils/socialSharing.ts';
+import { detectBrowserEnvironment } from '../utils/browserEnvironment.ts';
 
 test('story card uses an exact 9:16 canvas', () => {
   assert.equal(STORY_WIDTH, 1080);
@@ -83,6 +84,12 @@ test('file sharing reports unsupported browsers without invoking APIs', () => {
   assert.equal(canShareFiles([], supported), true);
 });
 
+test('embedded browser detection is an indício sanitizado, not a capability decision', () => {
+  assert.equal(detectBrowserEnvironment('Mozilla/5.0 Instagram 320.0').embedded, 'instagram');
+  assert.equal(detectBrowserEnvironment('Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36').embedded, 'android-webview');
+  assert.equal(detectBrowserEnvironment('Mozilla/5.0 Chrome/140.0 Mobile Safari/537.36').embedded, null);
+});
+
 test('download filename is local and filesystem safe', () => {
   assert.equal(storyFilename('João & Família'), 'story-arvore-joao-familia.png');
 });
@@ -100,6 +107,20 @@ test('image download clicks a local link and releases the object URL', () => {
   assert.equal(clicked, true);
   assert.equal(link.download, 'story.png');
   assert.equal(revoked, 'blob:story-card');
+});
+
+test('download temporarily attaches the link and delays object URL revocation', () => {
+  const events: string[] = [];
+  const link = { href: '', download: '', click: () => events.push('click') };
+  downloadBlob(new Blob(['image'], { type: 'image/png' }), 'story.png', {
+    createObjectUrl: () => 'blob:story-card',
+    revokeObjectUrl: () => events.push('revoke'),
+    createLink: () => link,
+    appendLink: () => events.push('append'),
+    removeLink: () => events.push('remove'),
+    defer: (callback) => { events.push('defer'); callback(); },
+  });
+  assert.deepEqual(events, ['append', 'click', 'remove', 'defer', 'revoke']);
 });
 
 test('missing 3D canvas produces an explicit capture failure', () => {

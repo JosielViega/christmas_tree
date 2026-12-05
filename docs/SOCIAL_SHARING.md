@@ -38,6 +38,14 @@ O Canvas do Three.js é uma superfície viva e pode receber atualizações do ob
 
 A órbita continua com oito segundos: plano geral em 0–2 s, aproximação segura e rotação em 2–6 s, retorno frontal em 6–7 s e estabilidade em 7–8 s. Cancelamento, erro e desmontagem continuam restaurando câmera, renderer, viewport, DPR, exposição e controles.
 
+## Compatibilidade com navegadores internos (10C.1)
+
+Instagram, Facebook, Android WebView e iOS WKWebView sao identificados apenas como indicio sanitizado. A decisao de compartilhar continua baseada em `navigator.share()`/`navigator.canShare()` e no payload real do arquivo. O aviso orienta a abrir a pagina no navegador externo e oferece a copia do link; nao ha redirecionamento automatico nem tentativa de forcar Chrome ou Safari.
+
+Downloads de PNG e video anexam temporariamente um elemento `<a>` ao DOM durante a ativacao do usuario e revogam a Object URL depois de um intervalo seguro. A mensagem informa que o download foi solicitado, nao que o sistema confirmou a gravacao. Se o compartilhamento de arquivo falhar, o arquivo permanece disponivel na sessao para uma nova tentativa ou download.
+
+Cookies e armazenamento podem ser diferentes no navegador interno e no navegador externo. O video e os blobs sao locais a sessao; ao trocar de navegador, o proprietario deve abrir o link publico e usar o mecanismo de recuperacao existente, sem incluir tokens ou codigos na URL.
+
 ## Privacidade
 
 A composição usa somente o nome público do proprietário e a quantidade de participações. Mensagens secretas, códigos de recuperação, tokens administrativos e credenciais nunca fazem parte do canvas, do vídeo ou do compartilhamento. Blobs e URLs de objeto existem apenas na sessão local e são liberados após o uso.
