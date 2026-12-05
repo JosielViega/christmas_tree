@@ -17,6 +17,11 @@ final class Router
         return $this->add('GET', $path, $handler);
     }
 
+    public function head(string $path, callable|array $handler): self
+    {
+        return $this->add('HEAD', $path, $handler);
+    }
+
     public function post(string $path, callable|array $handler): self
     {
         return $this->add('POST', $path, $handler);

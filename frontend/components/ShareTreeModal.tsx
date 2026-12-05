@@ -48,7 +48,7 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
   const [videoProgress, setVideoProgress] = useState(0);
   const [video, setVideo] = useState<Blob | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
-  const [temporaryLink, setTemporaryLink] = useState<{ url: string; expires_at: string } | null>(null);
+  const [temporaryLink, setTemporaryLink] = useState<{ url: string; view_url?: string; page_url?: string; expires_at: string } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const videoAbort = useRef<AbortController | null>(null);
@@ -319,6 +319,7 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
                 <button type="button" onClick={handleShareVideo} className="flex items-center justify-center gap-2 rounded-full bg-[#e1306c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#f04a82]"><Share2 size={16} /> Compartilhar vídeo</button>
                 <button type="button" onClick={handleDownloadVideo} className="flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold text-white/80 hover:bg-white/10"><Download size={16} /> Salvar vídeo</button>
                 <button type="button" onClick={() => handleTemporaryLink(video, storyVideoFilename(ownerName, video.type))} disabled={uploading} className="flex items-center justify-center gap-2 rounded-full border border-[#fff1a1]/25 px-4 py-2.5 text-sm font-semibold text-[#fff1a1] disabled:opacity-50">Gerar link para download</button>
+                {temporaryLink && temporaryLink.view_url && <button type="button" onClick={() => window.open(temporaryLink.page_url ?? temporaryLink.view_url, '_blank', 'noopener,noreferrer')} className="flex items-center justify-center gap-2 rounded-full border border-[#1cbd62]/40 px-4 py-2.5 text-sm font-semibold text-[#8ff0b6]">Abrir vídeo no navegador</button>}
               </div>
             </div>
           </div>
@@ -334,6 +335,7 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
                 <button type="button" onClick={handleShareCard} className="flex items-center justify-center gap-2 rounded-full bg-[#e1306c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#f04a82]"><Share2 size={16} /> Compartilhar imagem</button>
                 <button type="button" onClick={handleDownload} className="flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold text-white/80 hover:bg-white/10"><Download size={16} /> Salvar imagem</button>
                 <button type="button" onClick={() => card && handleTemporaryLink(card, storyFilename(ownerName))} disabled={uploading || !card} className="flex items-center justify-center gap-2 rounded-full border border-[#fff1a1]/25 px-4 py-2.5 text-sm font-semibold text-[#fff1a1] disabled:opacity-50">Gerar link para download</button>
+                {temporaryLink && temporaryLink.view_url && <button type="button" onClick={() => window.open(temporaryLink.page_url ?? temporaryLink.view_url, '_blank', 'noopener,noreferrer')} className="flex items-center justify-center gap-2 rounded-full border border-[#1cbd62]/40 px-4 py-2.5 text-sm font-semibold text-[#8ff0b6]">Abrir imagem no navegador</button>}
               </div>
             </div>
           </div>

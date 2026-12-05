@@ -11,6 +11,7 @@ final class Response
         private readonly int $status = 200,
         private readonly array $headers = [],
         private readonly ?string $streamPath = null,
+        private readonly bool $headOnly = false,
     ) {
     }
 
@@ -48,6 +49,25 @@ final class Response
         ], $path);
     }
 
+    public static function inline(string $path, string $mime, int $size, ?array $range = null, bool $headOnly = false): self
+    {
+        $start = $range[0] ?? 0;
+        $end = $range[1] ?? max(0, $size - 1);
+        $length = max(0, $end - $start + 1);
+        $status = $range === null ? 200 : 206;
+        $headers = [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline',
+            'Content-Length' => (string) $length,
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
+            'Referrer-Policy' => 'no-referrer',
+            'Accept-Ranges' => 'bytes',
+        ];
+        if ($range !== null) $headers['Content-Range'] = 'bytes ' . $start . '-' . $end . '/' . $size;
+        return new self('', $status, $headers, $path, $headOnly);
+    }
+
     public function send(): never
     {
         http_response_code($this->status);
@@ -55,8 +75,12 @@ final class Response
             header($name . ': ' . $value);
         }
 
-        if ($this->streamPath !== null) {
-            readfile($this->streamPath);
+        if ($this->streamPath !== null && !$this->headOnly) {
+            $start = 0;
+            if (isset($this->headers['Content-Range']) && preg_match('/^bytes (\d+)-/', $this->headers['Content-Range'], $match) === 1) $start = (int) $match[1];
+            if ($start > 0) fseek($handle = fopen($this->streamPath, 'rb'), $start);
+            else $handle = fopen($this->streamPath, 'rb');
+            if (is_resource($handle)) { $remaining = (int) ($this->headers['Content-Length'] ?? 0); while ($remaining > 0 && !feof($handle)) { $chunk = fread($handle, min(1048576, $remaining)); if ($chunk === false || $chunk === '') break; echo $chunk; $remaining -= strlen($chunk); } fclose($handle); }
         } else {
             echo $this->body;
         }
@@ -80,6 +104,6 @@ final class Response
 
     public function withHeader(string $name, string $value): self
     {
-        return new self($this->body, $this->status, [...$this->headers, $name => $value]);
+        return new self($this->body, $this->status, [...$this->headers, $name => $value], $this->streamPath, $this->headOnly);
     }
 }

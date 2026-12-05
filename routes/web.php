@@ -246,6 +246,9 @@ $router->get('/api/gift-drafts/{gift_id}/order', [$paymentApi, 'show']);
 $router->post('/api/payments/webhook/mercadopago', [$paymentApi, 'webhook']);
 $router->post('/api/share-media', [$temporaryMedia, 'store']);
 $router->get('/d/{token}', [$temporaryMedia, 'download']);
+$router->get('/v/{token}', [$temporaryMedia, 'view']);
+$router->head('/v/{token}', [$temporaryMedia, 'view']);
+$router->get('/media/{token}', [$temporaryMedia, 'page']);
 $router->fallback(static function (Request $request) use ($app): Response {
     return Response::html($app['view']->render('pages/404', [
         'title' => 'Page not found',

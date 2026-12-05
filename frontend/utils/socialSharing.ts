@@ -138,7 +138,7 @@ export const downloadBlob = (blob: Blob, filename: string, environment: Download
   }
 };
 
-export interface TemporaryMediaLink { url: string; expires_at: string; mime: string; size: number; filename: string }
+export interface TemporaryMediaLink { url: string; view_url?: string; page_url?: string; expires_at: string; mime: string; size: number; filename: string }
 
 export const uploadTemporaryMedia = (blob: Blob, filename: string, csrfToken: string, onProgress?: (progress: number) => void): Promise<TemporaryMediaLink> => new Promise((resolve, reject) => {
   const xhr = new XMLHttpRequest();
