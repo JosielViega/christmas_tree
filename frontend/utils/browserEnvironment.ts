@@ -17,3 +17,5 @@ export const detectBrowserEnvironment = (userAgent: string = typeof navigator ==
   const embedded = isInstagram ? 'instagram' : isFacebook ? 'facebook' : isAndroidWebView ? 'android-webview' : isIosWebView ? 'ios-webview' : null;
   return { embedded, isInstagram, isFacebook, isAndroidWebView, isIosWebView };
 };
+
+export const canUseLocalMediaActions = (environment: BrowserEnvironment): boolean => environment.embedded === null;

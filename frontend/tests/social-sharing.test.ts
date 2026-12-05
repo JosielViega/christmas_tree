@@ -14,7 +14,7 @@ import {
   storyFilename,
   withTemporaryCaptureState,
 } from '../utils/socialSharing.ts';
-import { detectBrowserEnvironment } from '../utils/browserEnvironment.ts';
+import { canUseLocalMediaActions, detectBrowserEnvironment } from '../utils/browserEnvironment.ts';
 
 test('story card uses an exact 9:16 canvas', () => {
   assert.equal(STORY_WIDTH, 1080);
@@ -88,6 +88,8 @@ test('embedded browser detection is an indício sanitizado, not a capability dec
   assert.equal(detectBrowserEnvironment('Mozilla/5.0 Instagram 320.0').embedded, 'instagram');
   assert.equal(detectBrowserEnvironment('Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36').embedded, 'android-webview');
   assert.equal(detectBrowserEnvironment('Mozilla/5.0 Chrome/140.0 Mobile Safari/537.36').embedded, null);
+  assert.equal(canUseLocalMediaActions(detectBrowserEnvironment('Mozilla/5.0 Instagram 320.0')), false);
+  assert.equal(canUseLocalMediaActions(detectBrowserEnvironment('Mozilla/5.0 Chrome/140.0 Mobile Safari/537.36')), true);
 });
 
 test('download filename is local and filesystem safe', () => {

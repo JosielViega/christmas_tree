@@ -25,7 +25,7 @@ import {
   storyVideoFilename,
 } from '../utils/videoRecording';
 import type { StoryVideoSceneCapture } from '../utils/videoRecording';
-import { detectBrowserEnvironment } from '../utils/browserEnvironment';
+import { canUseLocalMediaActions, detectBrowserEnvironment } from '../utils/browserEnvironment';
 
 interface ShareTreeModalProps {
   ownerName: string;
@@ -48,7 +48,8 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
   const [videoProgress, setVideoProgress] = useState(0);
   const [video, setVideo] = useState<Blob | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
-  const [temporaryLink, setTemporaryLink] = useState<{ url: string; view_url?: string; page_url?: string; expires_at: string } | null>(null);
+  const [imageLink, setImageLink] = useState<{ url: string; expires_at: string } | null>(null);
+  const [videoLink, setVideoLink] = useState<{ url: string; expires_at: string } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const videoAbort = useRef<AbortController | null>(null);
@@ -56,6 +57,8 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
 
   const videoBusy = videoStatus === 'preparing' || videoStatus === 'recording';
   const embeddedBrowser = detectBrowserEnvironment();
+  const restrictedBrowser = !canUseLocalMediaActions(embeddedBrowser);
+  const temporaryLink = videoLink ?? imageLink;
 
   useEffect(() => () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -225,12 +228,12 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
     setFeedback({ type: 'success', message: 'Download solicitado. Confira os arquivos do seu dispositivo.' });
   };
 
-  const handleTemporaryLink = async (blob: Blob, filename: string) => {
+  const handleTemporaryLink = async (blob: Blob, filename: string, kind: 'image' | 'video') => {
     if (uploading) return;
     setUploading(true); setUploadProgress(0); setFeedback({ type: 'success', message: 'Enviando arquivo temporariamente...' });
     try {
       const link = await uploadTemporaryMedia(blob, filename, csrfToken, setUploadProgress);
-      setTemporaryLink(link);
+      (kind === 'image' ? setImageLink : setVideoLink)(link);
       setFeedback({ type: 'success', message: 'Link temporário criado e válido por 30 minutos.' });
     } catch (caught) {
       setFeedback({ type: 'error', message: caught instanceof Error && caught.message === 'network' ? 'Não foi possível enviar. Verifique sua conexão e tente novamente.' : 'Não foi possível criar o link temporário.' });
@@ -283,7 +286,7 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
         </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <button type="button" onClick={handleNativeShare} disabled={videoBusy} className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1cbd62] px-5 py-3 font-semibold text-white hover:bg-[#24cf70] disabled:opacity-50"><Share2 size={18} /> Compartilhar link</button>
+          {!restrictedBrowser && <button type="button" onClick={handleNativeShare} disabled={videoBusy} className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1cbd62] px-5 py-3 font-semibold text-white hover:bg-[#24cf70] disabled:opacity-50"><Share2 size={18} /> Compartilhar link</button>}
           <button type="button" onClick={generateCard} disabled={generating || videoBusy} className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#fff1a1]/25 bg-[#fff1a1]/10 px-5 py-3 font-semibold text-[#fff1a1] hover:bg-[#fff1a1]/15 disabled:opacity-55">
             {generating ? <Loader2 size={18} className="animate-spin" /> : <ImageIcon size={18} />} Gerar cartão para Stories
           </button>
@@ -318,8 +321,8 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
               <div className="mt-4 flex flex-col gap-2">
                 <button type="button" onClick={handleShareVideo} className="flex items-center justify-center gap-2 rounded-full bg-[#e1306c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#f04a82]"><Share2 size={16} /> Compartilhar vídeo</button>
                 <button type="button" onClick={handleDownloadVideo} className="flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold text-white/80 hover:bg-white/10"><Download size={16} /> Salvar vídeo</button>
-                <button type="button" onClick={() => handleTemporaryLink(video, storyVideoFilename(ownerName, video.type))} disabled={uploading} className="flex items-center justify-center gap-2 rounded-full border border-[#fff1a1]/25 px-4 py-2.5 text-sm font-semibold text-[#fff1a1] disabled:opacity-50">Gerar link para download</button>
-                {temporaryLink && temporaryLink.view_url && <button type="button" onClick={() => window.open(temporaryLink.page_url ?? temporaryLink.view_url, '_blank', 'noopener,noreferrer')} className="flex items-center justify-center gap-2 rounded-full border border-[#1cbd62]/40 px-4 py-2.5 text-sm font-semibold text-[#8ff0b6]">Abrir vídeo no navegador</button>}
+                <button type="button" onClick={() => handleTemporaryLink(video, storyVideoFilename(ownerName, video.type), 'video')} disabled={uploading || !!videoLink} className="flex items-center justify-center gap-2 rounded-full border border-[#fff1a1]/25 px-4 py-2.5 text-sm font-semibold text-[#fff1a1] disabled:opacity-50">{videoLink ? 'Link de download pronto' : 'Preparar download'}</button>
+                {false && <span />}
               </div>
             </div>
           </div>
@@ -334,8 +337,8 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
               <div className="mt-4 flex flex-col gap-2">
                 <button type="button" onClick={handleShareCard} className="flex items-center justify-center gap-2 rounded-full bg-[#e1306c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#f04a82]"><Share2 size={16} /> Compartilhar imagem</button>
                 <button type="button" onClick={handleDownload} className="flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold text-white/80 hover:bg-white/10"><Download size={16} /> Salvar imagem</button>
-                <button type="button" onClick={() => card && handleTemporaryLink(card, storyFilename(ownerName))} disabled={uploading || !card} className="flex items-center justify-center gap-2 rounded-full border border-[#fff1a1]/25 px-4 py-2.5 text-sm font-semibold text-[#fff1a1] disabled:opacity-50">Gerar link para download</button>
-                {temporaryLink && temporaryLink.view_url && <button type="button" onClick={() => window.open(temporaryLink.page_url ?? temporaryLink.view_url, '_blank', 'noopener,noreferrer')} className="flex items-center justify-center gap-2 rounded-full border border-[#1cbd62]/40 px-4 py-2.5 text-sm font-semibold text-[#8ff0b6]">Abrir imagem no navegador</button>}
+                <button type="button" onClick={() => card && handleTemporaryLink(card, storyFilename(ownerName), 'image')} disabled={uploading || !card || !!imageLink} className="flex items-center justify-center gap-2 rounded-full border border-[#fff1a1]/25 px-4 py-2.5 text-sm font-semibold text-[#fff1a1] disabled:opacity-50">{imageLink ? 'Link de download pronto' : 'Preparar download'}</button>
+                {false && <span />}
               </div>
             </div>
           </div>
