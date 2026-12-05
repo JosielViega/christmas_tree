@@ -61,7 +61,7 @@ final class TemporaryMediaStorage
     {
         if (!preg_match('/^[A-Za-z0-9_-]{43}$/D', $token)) return null;
         $hash = hash('sha256', $token); $matches = glob($this->root . DIRECTORY_SEPARATOR . $hash . '.*.json') ?: [];
-        foreach ($matches as $metaPath) { $meta = json_decode((string) file_get_contents($metaPath), true); if (!is_array($meta) || !hash_equals($hash, (string) ($meta['hash'] ?? '')) || (int) ($meta['expires_at'] ?? 0) <= time()) return null; $path = $this->root . DIRECTORY_SEPARATOR . (string) ($meta['file'] ?? ''); if (!is_file($path)) return null; return ['path' => $path, 'mime' => (string) $meta['mime'], 'size' => (int) $meta['size'], 'filename' => (string) $meta['filename']]; }
+        foreach ($matches as $metaPath) { $meta = json_decode((string) file_get_contents($metaPath), true); $fileName = is_array($meta) ? (string) ($meta['file'] ?? '') : ''; if (!is_array($meta) || !hash_equals($hash, (string) ($meta['hash'] ?? '')) || preg_match('/^' . preg_quote($hash, '/') . '\.(png|mp4|webm)$/D', $fileName) !== 1 || (int) ($meta['expires_at'] ?? 0) <= time()) return null; $path = $this->root . DIRECTORY_SEPARATOR . $fileName; if (!is_file($path)) return null; return ['path' => $path, 'mime' => (string) $meta['mime'], 'size' => (int) $meta['size'], 'filename' => (string) $meta['filename']]; }
         return null;
     }
 
