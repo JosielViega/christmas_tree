@@ -318,7 +318,7 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
             <div>
               <div className="flex items-center gap-2 text-pink-100"><Clapperboard size={20} /><span className="font-semibold">Seu vídeo está pronto!</span></div>
               <p className="mt-2 text-sm leading-relaxed text-white/60">O formato disponível neste navegador é {video.type.includes('mp4') ? 'MP4' : 'WebM'}. Adicione manualmente o adesivo de link ao publicar.</p>
-              <div className="mt-4 flex flex-col gap-2">
+              <div className={restrictedBrowser ? 'mt-4 flex flex-col gap-2 [&>button:nth-child(-n+2)]:hidden' : 'mt-4 flex flex-col gap-2'}>
                 <button type="button" onClick={handleShareVideo} className="flex items-center justify-center gap-2 rounded-full bg-[#e1306c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#f04a82]"><Share2 size={16} /> Compartilhar vídeo</button>
                 <button type="button" onClick={handleDownloadVideo} className="flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold text-white/80 hover:bg-white/10"><Download size={16} /> Salvar vídeo</button>
                 <button type="button" onClick={() => handleTemporaryLink(video, storyVideoFilename(ownerName, video.type), 'video')} disabled={uploading || !!videoLink} className="flex items-center justify-center gap-2 rounded-full border border-[#fff1a1]/25 px-4 py-2.5 text-sm font-semibold text-[#fff1a1] disabled:opacity-50">{videoLink ? 'Link de download pronto' : 'Preparar download'}</button>
@@ -334,7 +334,7 @@ const ShareTreeModal: React.FC<ShareTreeModalProps> = ({ ownerName, ornamentCoun
             <div>
               <div className="flex items-center gap-2 text-[#fff1a1]"><Instagram size={20} /><span className="font-semibold">Pronto para os Stories</span></div>
               <p className="mt-2 text-sm leading-relaxed text-white/60">Publique a imagem nos Stories e adicione o adesivo de link para seus amigos decorarem sua árvore.</p>
-              <div className="mt-4 flex flex-col gap-2">
+              <div className={restrictedBrowser ? 'mt-4 flex flex-col gap-2 [&>button:nth-child(-n+2)]:hidden' : 'mt-4 flex flex-col gap-2'}>
                 <button type="button" onClick={handleShareCard} className="flex items-center justify-center gap-2 rounded-full bg-[#e1306c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#f04a82]"><Share2 size={16} /> Compartilhar imagem</button>
                 <button type="button" onClick={handleDownload} className="flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold text-white/80 hover:bg-white/10"><Download size={16} /> Salvar imagem</button>
                 <button type="button" onClick={() => card && handleTemporaryLink(card, storyFilename(ownerName), 'image')} disabled={uploading || !card || !!imageLink} className="flex items-center justify-center gap-2 rounded-full border border-[#fff1a1]/25 px-4 py-2.5 text-sm font-semibold text-[#fff1a1] disabled:opacity-50">{imageLink ? 'Link de download pronto' : 'Preparar download'}</button>
