@@ -27,6 +27,14 @@ Exemplo, ajustando caminhos:
 */15 * * * * cd /home/CPANEL_USER/christmas-tree-production && /CAMINHO/php composer share-media:cleanup >> storage/logs/share-media-cron.log 2>&1
 ```
 
+Em ambientes sem Composer no cron, use diretamente:
+
+```cron
+*/15 * * * * cd /home/CPANEL_USER/christmas-tree-production && /CAMINHO/php bin/cleanup-share-media.php >> storage/logs/share-media-cron.log 2>&1
+```
+
+O caminho de PHP CLI deve ser confirmado no cPanel/Terminal com `command -v php` (ou pelo seletor de versão PHP da HostGator); `/CAMINHO/php` é apenas um marcador e não é uma suposição de configuração.
+
 Confirme `upload_max_filesize`/`post_max_size` acima de 15 MB, espaço disponível e permissão exclusiva do usuário PHP. Nunca exponha `storage/private` no Document Root e não sobrescreva `.env`, banco ou storage de presentes.
 
 ## Rollback e monitoramento

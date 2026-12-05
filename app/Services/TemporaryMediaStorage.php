@@ -44,11 +44,15 @@ final class TemporaryMediaStorage
             $extension = $mime === self::PNG ? 'png' : ($mime === self::MP4 ? 'mp4' : 'webm');
             $name = $hash . '.' . $extension;
             $path = $this->root . DIRECTORY_SEPARATOR . $name;
-            if (!move_uploaded_file($tmp, $path) && !rename($tmp, $path)) throw new RuntimeException('storage_unavailable');
+            $temporaryPath = $path . '.tmp';
+            if (!move_uploaded_file($tmp, $temporaryPath) && !rename($tmp, $temporaryPath)) throw new RuntimeException('storage_unavailable');
+            if (!rename($temporaryPath, $path)) { @unlink($temporaryPath); throw new RuntimeException('storage_unavailable'); }
             chmod($path, 0640);
             $expires = time() + $this->ttl;
             $meta = ['hash' => $hash, 'file' => $name, 'mime' => $mime, 'size' => $size, 'expires_at' => $expires, 'filename' => $this->downloadName((string) ($upload['name'] ?? ''), $extension)];
-            if (file_put_contents($path . '.json', json_encode($meta, JSON_THROW_ON_ERROR), LOCK_EX) === false) { @unlink($path); throw new RuntimeException('storage_unavailable'); }
+            $metaPath = $path . '.json';
+            $metaTmp = $metaPath . '.tmp';
+            if (file_put_contents($metaTmp, json_encode($meta, JSON_THROW_ON_ERROR), LOCK_EX) === false || !rename($metaTmp, $metaPath)) { @unlink($metaTmp); @unlink($path); throw new RuntimeException('storage_unavailable'); }
             return ['token' => $token, 'url' => rtrim($publicUrl, '/') . '/d/' . rawurlencode($token), 'expires_at' => gmdate(DATE_ATOM, $expires), 'mime' => $mime, 'size' => $size, 'filename' => $meta['filename']];
         } finally { flock($lock, LOCK_UN); fclose($lock); }
     }
@@ -57,18 +61,43 @@ final class TemporaryMediaStorage
     {
         if (!preg_match('/^[A-Za-z0-9_-]{43}$/D', $token)) return null;
         $hash = hash('sha256', $token); $matches = glob($this->root . DIRECTORY_SEPARATOR . $hash . '.*.json') ?: [];
-        foreach ($matches as $metaPath) { $meta = json_decode((string) file_get_contents($metaPath), true); if (!is_array($meta) || !hash_equals($hash, (string) ($meta['hash'] ?? '')) || (int) ($meta['expires_at'] ?? 0) < time()) return null; $path = $this->root . DIRECTORY_SEPARATOR . (string) ($meta['file'] ?? ''); if (!is_file($path)) return null; return ['path' => $path, 'mime' => (string) $meta['mime'], 'size' => (int) $meta['size'], 'filename' => (string) $meta['filename']]; }
+        foreach ($matches as $metaPath) { $meta = json_decode((string) file_get_contents($metaPath), true); if (!is_array($meta) || !hash_equals($hash, (string) ($meta['hash'] ?? '')) || (int) ($meta['expires_at'] ?? 0) <= time()) return null; $path = $this->root . DIRECTORY_SEPARATOR . (string) ($meta['file'] ?? ''); if (!is_file($path)) return null; return ['path' => $path, 'mime' => (string) $meta['mime'], 'size' => (int) $meta['size'], 'filename' => (string) $meta['filename']]; }
         return null;
     }
 
     public function cleanup(): int
     {
-        $this->ensureRoot(); $count = 0; foreach (glob($this->root . DIRECTORY_SEPARATOR . '*.json') ?: [] as $metaPath) { $meta = json_decode((string) file_get_contents($metaPath), true); if (!is_array($meta) || (int) ($meta['expires_at'] ?? 0) < time()) { $file = $this->root . DIRECTORY_SEPARATOR . (string) ($meta['file'] ?? ''); @unlink($file); @unlink($metaPath); $count++; } } return $count;
+        $this->ensureRoot(); $lock = fopen($this->root . DIRECTORY_SEPARATOR . '.quota.lock', 'c+'); if ($lock === false || !flock($lock, LOCK_EX)) throw new RuntimeException('storage_unavailable'); try { return $this->cleanupExpiredLocked(); } finally { flock($lock, LOCK_UN); fclose($lock); }
     }
 
-    private function signatureMatches(string $path, string $mime): bool { $head = file_get_contents($path, false, null, 0, 16); return $mime === self::PNG ? $head === "\x89PNG\r\n\x1a\n" : ($mime === self::WEBM ? str_starts_with((string) $head, "\x1A\x45\xDF\xA3") : str_contains((string) file_get_contents($path, false, null, 4, 8), 'ftyp')); }
+    private function signatureMatches(string $path, string $mime): bool {
+        if ($mime === self::PNG) {
+            $signature = file_get_contents($path, false, null, 0, 8);
+            if ($signature !== "\x89PNG\r\n\x1a\n") return false;
+            $dimensions = @getimagesize($path);
+            return is_array($dimensions) && ($dimensions[2] ?? 0) === IMAGETYPE_PNG && (int) ($dimensions[0] ?? 0) > 0 && (int) ($dimensions[1] ?? 0) > 0 && (int) $dimensions[0] <= 4096 && (int) $dimensions[1] <= 4096;
+        }
+        $head = (string) file_get_contents($path, false, null, 0, 16);
+        if ($mime === self::WEBM) return str_starts_with($head, "\x1A\x45\xDF\xA3");
+        return $mime === self::MP4 && strlen($head) >= 12 && substr($head, 4, 4) === 'ftyp' && preg_match('/^[A-Za-z0-9 ]{4}$/', substr($head, 8, 4)) === 1;
+    }
     private function ensureRoot(): void { if (!is_dir($this->root) && !mkdir($this->root, 0770, true) && !is_dir($this->root)) throw new RuntimeException('storage_unavailable'); }
     private function currentSize(): int { $sum = 0; foreach (glob($this->root . DIRECTORY_SEPARATOR . '*.{png,mp4,webm}', GLOB_BRACE) ?: [] as $file) $sum += (int) filesize($file); return $sum; }
-    private function cleanupExpiredLocked(): void { $this->cleanup(); }
+    private function cleanupExpiredLocked(): int {
+        $now = time(); $count = 0; $known = [];
+        foreach (glob($this->root . DIRECTORY_SEPARATOR . '*.json') ?: [] as $metaPath) {
+            $meta = json_decode((string) file_get_contents($metaPath), true);
+            $fileName = is_array($meta) ? (string) ($meta['file'] ?? '') : '';
+            $file = $this->root . DIRECTORY_SEPARATOR . $fileName;
+            $valid = is_array($meta) && preg_match('/^[a-f0-9]{64}\.(png|mp4|webm)$/', $fileName) === 1 && (int) ($meta['expires_at'] ?? 0) > $now;
+            if (!$valid) { if ($fileName !== '') @unlink($file); @unlink($metaPath); $count++; continue; }
+            $known[$fileName] = true;
+        }
+        foreach (glob($this->root . DIRECTORY_SEPARATOR . '*.{png,mp4,webm}', GLOB_BRACE) ?: [] as $file) {
+            $name = basename($file); if (!isset($known[$name]) && ((int) @filemtime($file) + $this->ttl <= $now)) { @unlink($file); $count++; }
+        }
+        foreach (glob($this->root . DIRECTORY_SEPARATOR . '.*.tmp') ?: [] as $tmp) { if ((int) @filemtime($tmp) + $this->ttl <= $now) { @unlink($tmp); $count++; } }
+        return $count;
+    }
     private function downloadName(string $name, string $extension): string { $base = pathinfo($name, PATHINFO_FILENAME); $base = preg_replace('/[^a-zA-Z0-9_-]+/', '-', $base) ?: 'christmas-tree'; return substr($base, 0, 64) . '.' . $extension; }
 }
